@@ -1,0 +1,1021 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <link href="https://lf-code-agent.coze.cn/obj/x-ai-cn/fonts/google/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/jquery/jquery-3.7.1.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/lucide/lucide-1.11.0.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/tailwindcss/tailwindcss-browser-4.2.4.min.js"></script>
+
+  <style type="text/tailwindcss">
+    @theme {
+      /* === 品牌色 === */
+      --color-primary:              #7C5CFF;
+      --color-primary-container:    #9B82FF;
+      --color-on-primary:           #ffffff;
+      /* === 背景 / 表面 === */
+      --color-background:                 #070A14;
+      --color-surface-container-lowest:   #0C1022;
+      --color-surface:                    #111528;
+      --color-surface-container:          #181D35;
+      --color-surface-container-high:     #1E2442;
+      --color-surface-container-highest:  #252C4F;
+      /* === 文字 === */
+      --color-on-surface:           #F7FAFF;
+      --color-on-surface-variant:   #9AA7C7;
+      /* === 功能色 === */
+      --color-success:  #62FAD3;
+      --color-error:    #FF6B8A;
+      --color-warning:  #FFD166;
+      /* === 边框 === */
+      --color-outline:          rgba(255,255,255,0.15);
+      --color-outline-variant:  rgba(255,255,255,0.08);
+      /* === 强调色 === */
+      --color-accent: #69E7FF;
+      /* === 圆角 === */
+      --radius-sm:   0.375rem;
+      --radius-md:   0.5rem;
+      --radius-lg:   0.75rem;
+      --radius-xl:   1rem;
+      --radius-2xl:  1.25rem;
+      --radius-full: 9999px;
+      /* === 阴影 === */
+      --shadow-card:   0 2px 12px rgba(0,0,0,0.4);
+      --shadow-float:  0 10px 30px rgba(0,0,0,0.5);
+      --shadow-dialog: 0 25px 60px rgba(0,0,0,0.6);
+      /* === 霓虹发光 === */
+      --shadow-glow-primary: 0 0 20px rgba(124,92,255,0.3);
+      --shadow-glow-accent:  0 0 20px rgba(105,231,255,0.3);
+      --shadow-glow-success: 0 0 16px rgba(98,250,211,0.25);
+      /* === 字体 === */
+      --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+    }
+  </style>
+
+  <style>
+    /* 毛玻璃效果 */
+    .glass {
+      background: rgba(255,255,255,0.06);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    .glass-strong {
+      background: rgba(255,255,255,0.1);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+    /* 霓虹发光文字 */
+    .text-glow-primary { text-shadow: 0 0 12px rgba(124,92,255,0.5); }
+    .text-glow-accent { text-shadow: 0 0 12px rgba(105,231,255,0.5); }
+    .text-glow-success { text-shadow: 0 0 12px rgba(98,250,211,0.5); }
+    /* 状态呼吸灯 */
+    @keyframes pulse-glow {
+      0%, 100% { opacity: 1; box-shadow: 0 0 6px currentColor; }
+      50% { opacity: 0.5; box-shadow: 0 0 2px currentColor; }
+    }
+    .animate-pulse-glow { animation: pulse-glow 2s ease-in-out infinite; }
+    /* 渐变按钮 */
+    .btn-gradient {
+      background: linear-gradient(135deg, #7C5CFF 0%, #69E7FF 100%);
+      color: #fff;
+      font-weight: 600;
+      transition: all 0.2s;
+    }
+    .btn-gradient:hover {
+      box-shadow: 0 0 24px rgba(124,92,255,0.4);
+      transform: translateY(-1px);
+    }
+    /* 侧边栏激活态 */
+    .nav-active {
+      background: rgba(124,92,255,0.15);
+      color: #7C5CFF;
+      border-left: 2px solid #7C5CFF;
+    }
+    /* 滚动条 */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.2); }
+
+    /* === 画布网格背景 === */
+    .canvas-grid {
+      background-image:
+        linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+    /* === 工作流节点 === */
+    .wf-node {
+      position: absolute;
+      width: 176px;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: box-shadow 0.2s, transform 0.15s;
+      user-select: none;
+    }
+    .wf-node:hover {
+      transform: translateY(-2px);
+    }
+    .wf-node.selected {
+      box-shadow: 0 0 24px rgba(124,92,255,0.4), 0 0 0 2px #7C5CFF !important;
+      transform: translateY(-2px);
+    }
+    /* 节点类型边框 */
+    .wf-node-input {
+      border: 2px solid #69E7FF;
+      background: rgba(105,231,255,0.08);
+      box-shadow: 0 0 12px rgba(105,231,255,0.15);
+    }
+    .wf-node-input:hover, .wf-node-input.selected {
+      box-shadow: 0 0 20px rgba(105,231,255,0.35);
+    }
+    .wf-node-process {
+      border: 2px solid #9B82FF;
+      background: rgba(155,130,255,0.08);
+      box-shadow: 0 0 12px rgba(155,130,255,0.15);
+    }
+    .wf-node-process:hover, .wf-node-process.selected {
+      box-shadow: 0 0 20px rgba(155,130,255,0.35);
+    }
+    .wf-node-output {
+      border: 2px solid #62FAD3;
+      background: rgba(98,250,211,0.08);
+      box-shadow: 0 0 12px rgba(98,250,211,0.15);
+    }
+    .wf-node-output:hover, .wf-node-output.selected {
+      box-shadow: 0 0 20px rgba(98,250,211,0.35);
+    }
+    /* 端口小圆点 */
+    .port {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      position: absolute;
+      border: 2px solid;
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+    .port:hover {
+      transform: scale(1.4);
+    }
+    .port-input {
+      left: -6px;
+      top: 50%;
+      margin-top: -5px;
+      border-color: #69E7FF;
+      background: #070A14;
+    }
+    .port-input:hover {
+      box-shadow: 0 0 8px rgba(105,231,255,0.5);
+    }
+    .port-output {
+      right: -6px;
+      top: 50%;
+      margin-top: -5px;
+      border-color: #9B82FF;
+      background: #070A14;
+    }
+    .port-output:hover {
+      box-shadow: 0 0 8px rgba(155,130,255,0.5);
+    }
+    .port-output-green {
+      right: -6px;
+      top: 50%;
+      margin-top: -5px;
+      border-color: #62FAD3;
+      background: #070A14;
+    }
+    .port-output-green:hover {
+      box-shadow: 0 0 8px rgba(98,250,211,0.5);
+    }
+    .port-input-green {
+      left: -6px;
+      top: 50%;
+      margin-top: -5px;
+      border-color: #62FAD3;
+      background: #070A14;
+    }
+    .port-input-green:hover {
+      box-shadow: 0 0 8px rgba(98,250,211,0.5);
+    }
+    /* SVG 连线动画 */
+    @keyframes dash-flow {
+      to { stroke-dashoffset: -20; }
+    }
+    .connection-line {
+      stroke-dasharray: 8 4;
+      animation: dash-flow 1s linear infinite;
+    }
+    /* 条件标签 */
+    .condition-label {
+      position: absolute;
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 4px;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+    /* 节点库折叠面板 */
+    .node-category-content {
+      max-height: 0;
+      overflow: hidden;
+      transition: max-height 0.3s ease;
+    }
+    .node-category-content.open {
+      max-height: 500px;
+    }
+    .node-category-chevron {
+      transition: transform 0.3s ease;
+    }
+    .node-category-chevron.open {
+      transform: rotate(180deg);
+    }
+    /* 节点库项 hover */
+    .node-lib-item {
+      transition: background 0.15s, box-shadow 0.15s;
+      cursor: pointer;
+    }
+    .node-lib-item:hover {
+      background: rgba(124,92,255,0.1);
+      box-shadow: 0 0 8px rgba(124,92,255,0.15);
+    }
+    /* 属性面板 */
+    .prop-panel {
+      transition: transform 0.3s ease, opacity 0.3s ease;
+    }
+    .prop-panel.hidden-panel {
+      transform: translateY(100%);
+      opacity: 0;
+      pointer-events: none;
+    }
+  </style>
+
+  <!-- 图片兜底 -->
+  <script>
+    document.addEventListener('error', function (e) {
+      const img = e.target;
+      if (img.tagName !== 'IMG' || img.dataset.fallback) return;
+      img.dataset.fallback = '1';
+      const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const cat = img.getAttribute('data-category') || '其他';
+      const alt = img.getAttribute('alt') || '';
+      const label = esc(alt.length > 8 ? alt.slice(0, 8) + '…' : alt);
+      const icons = { '人物': '👤', '自然风景': '🏞', '动物': '🐾', '建筑城市': '🏙', '运动体育': '⚽', '交通工具': '🚗', '食物': '🍽', '服饰时尚': '👗', '商业科技': '💼', '游戏娱乐': '🎮', '艺术': '🎨', '其他': '🖼' };
+      const icon = icons[cat] || '🖼';
+      const w = img.width || 400, h = img.height || 300;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="%23111528"/><text x="50%" y="45%" text-anchor="middle" font-size="${Math.min(w, h) * 0.18}" dominant-baseline="central">${icon}</text><text x="50%" y="68%" text-anchor="middle" font-size="${Math.min(w, h) * 0.07}" fill="%239AA7C7" font-family="system-ui,sans-serif" dominant-baseline="central">${label}</text></svg>`;
+      img.src = 'data:image/svg+xml,' + svg;
+    }, true);
+  </script>
+</head>
+
+<body class="bg-background text-on-surface font-sans min-h-screen">
+
+  <!-- @nav:start 导航组件 -->
+  <!-- 顶部导航栏 -->
+  <header class="sticky top-0 z-50 h-14 flex items-center justify-between px-5 glass-strong">
+    <div class="flex items-center gap-3">
+      <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-primary to-accent flex items-center justify-center">
+        <i data-lucide="brain" class="w-4 h-4 text-white"></i>
+      </div>
+      <span class="font-bold text-base text-glow-primary">SmartAI 算法工厂</span>
+    </div>
+    <div class="flex items-center gap-4">
+      <button class="relative p-2 rounded-lg hover:bg-surface-container transition-colors">
+        <i data-lucide="bell" class="w-4 h-4 text-on-surface-variant"></i>
+        <span class="absolute top-1 right-1 w-2 h-2 rounded-full bg-error"></span>
+      </button>
+      <div class="flex items-center gap-2">
+        <div class="w-7 h-7 rounded-full bg-gradient-to-br from-primary to-accent flex items-center justify-center text-xs font-bold text-white">初</div>
+        <span class="text-sm text-on-surface-variant">小初</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="flex" style="height: calc(100vh - 3.5rem)">
+    <!-- 侧边栏 -->
+    <aside class="w-56 shrink-0 bg-surface-container-lowest overflow-y-auto border-r border-outline-variant/10">
+      <div class="p-3 space-y-1">
+        <!-- 工作台 -->
+        <div class="mb-2">
+          <a href="dashboard.html" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-sm font-medium transition-colors">
+            <i data-lucide="layout-dashboard" class="w-4 h-4"></i>工作台
+          </a>
+        </div>
+        <!-- 智能预检 -->
+        <div class="mb-1">
+          <div class="px-3 py-1.5 text-xs font-semibold text-on-surface-variant/60 uppercase tracking-wider">智能预检</div>
+          <a href="upload-detect.html" class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-sm font-medium transition-colors">
+            <i data-lucide="scan-search" class="w-4 h-4"></i>上传检测
+          </a>
+          <a href="detect-tasks.html" class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-sm font-medium transition-colors">
+            <i data-lucide="list-checks" class="w-4 h-4"></i>检测任务
+          </a>
+          <a href="data-center.html" class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-sm font-medium transition-colors">
+            <i data-lucide="chart-bar" class="w-4 h-4"></i>数据中心
+          </a>
+        </div>
+        <!-- 模型训练 -->
+        <div class="mb-1">
+          <div class="px-3 py-1.5 text-xs font-semibold text-on-surface-variant/60 uppercase tracking-wider">模型训练</div>
+          <a href="training-tasks.html" class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-sm font-medium transition-colors">
+            <i data-lucide="flame" class="w-4 h-4"></i>训练任务
+          </a>
+          <a href="model-library.html" class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-sm font-medium transition-colors">
+            <i data-lucide="boxes" class="w-4 h-4"></i>模型库
+          </a>
+        </div>
+        <!-- 验证平台 -->
+        <div class="mb-1">
+          <div class="px-3 py-1.5 text-xs font-semibold text-on-surface-variant/60 uppercase tracking-wider">验证平台</div>
+          <a href="validation.html" class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-sm font-medium transition-colors">
+            <i data-lucide="shield-check" class="w-4 h-4"></i>模型验证
+          </a>
+        </div>
+        <!-- 标签系统 -->
+        <div class="mb-1">
+          <div class="px-3 py-1.5 text-xs font-semibold text-on-surface-variant/60 uppercase tracking-wider">标签系统</div>
+          <a href="label-management.html" class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-sm font-medium transition-colors">
+            <i data-lucide="tags" class="w-4 h-4"></i>标签管理
+          </a>
+        </div>
+        <!-- 智能工作流 -->
+        <div class="mb-1">
+          <div class="px-3 py-1.5 text-xs font-semibold text-on-surface-variant/60 uppercase tracking-wider">智能工作流</div>
+          <a href="workflow-designer.html" class="flex items-center gap-3 px-3 py-2.5 rounded-lg nav-active text-sm font-medium" aria-current="page">
+            <i data-lucide="workflow" class="w-4 h-4"></i>流程设计器
+          </a>
+          <a href="workflow-instances.html" class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-sm font-medium transition-colors">
+            <i data-lucide="play-circle" class="w-4 h-4"></i>流程实例
+          </a>
+        </div>
+      </div>
+    </aside>
+    <!-- @nav:end 导航组件 -->
+
+    <!-- @main-content:start -->
+    <main class="flex-1 min-w-0 overflow-hidden bg-background flex flex-col">
+
+      <!-- === 顶部工具栏 === -->
+      <div class="shrink-0 h-12 flex items-center justify-between px-4 border-b border-outline-variant/10 glass">
+        <!-- 左侧 -->
+        <div class="flex items-center gap-3">
+          <input id="workflow-name" type="text" value="交通监控链路"
+                 class="bg-surface-container border-none rounded-md px-3 py-1.5 text-sm font-semibold text-on-surface
+                        focus:outline-none focus:ring-2 focus:ring-primary/30 transition-colors w-40" />
+          <button id="btn-save" class="bg-surface-container text-on-surface px-3 py-1.5 rounded-md text-sm font-medium
+                        hover:bg-surface-container-high active:scale-[0.98] transition-all inline-flex items-center gap-1.5">
+            <i data-lucide="save" class="w-3.5 h-3.5"></i>保存
+          </button>
+          <button id="btn-save-template" class="bg-surface-container text-on-surface px-3 py-1.5 rounded-md text-sm font-medium
+                        hover:bg-surface-container-high active:scale-[0.98] transition-all inline-flex items-center gap-1.5">
+            <i data-lucide="layout-template" class="w-3.5 h-3.5"></i>另存为模板
+          </button>
+        </div>
+        <!-- 右侧 -->
+        <div class="flex items-center gap-2">
+          <button id="btn-test-run" class="bg-surface-container text-on-surface px-3 py-1.5 rounded-md text-sm font-medium
+                        hover:bg-surface-container-high active:scale-[0.98] transition-all inline-flex items-center gap-1.5">
+            <i data-lucide="play" class="w-3.5 h-3.5 text-success"></i>测试运行
+          </button>
+          <button id="btn-publish" class="btn-gradient px-4 py-1.5 rounded-md text-sm inline-flex items-center gap-1.5">
+            <i data-lucide="rocket" class="w-3.5 h-3.5"></i>发布
+          </button>
+          <button id="btn-fullscreen" class="bg-surface-container text-on-surface p-1.5 rounded-md text-sm
+                        hover:bg-surface-container-high active:scale-[0.98] transition-all">
+            <i data-lucide="maximize-2" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- === 主内容区 === -->
+      <div class="flex-1 flex min-h-0">
+
+        <!-- === 主画布区 (70%) === -->
+        <div class="relative" style="width: 70%">
+          <div id="canvas-area" class="w-full h-full canvas-grid relative overflow-hidden">
+
+            <!-- SVG 连线层 -->
+            <svg id="svg-connections" class="absolute inset-0 w-full h-full pointer-events-none" style="z-index: 1;">
+              <defs>
+                <!-- 箭头标记 - 主色 -->
+                <marker id="arrow-primary" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+                  <path d="M 0 0 L 8 4 L 0 8 Z" fill="#9B82FF" opacity="0.8"/>
+                </marker>
+                <!-- 箭头标记 - 强调色 -->
+                <marker id="arrow-accent" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+                  <path d="M 0 0 L 8 4 L 0 8 Z" fill="#69E7FF" opacity="0.8"/>
+                </marker>
+                <!-- 箭头标记 - 成功色 -->
+                <marker id="arrow-success" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+                  <path d="M 0 0 L 8 4 L 0 8 Z" fill="#62FAD3" opacity="0.8"/>
+                </marker>
+                <!-- 霓虹发光滤镜 -->
+                <filter id="glow-primary" x="-50%" y="-50%" width="200%" height="200%">
+                  <feGaussianBlur stdDeviation="3" result="blur"/>
+                  <feMerge>
+                    <feMergeNode in="blur"/>
+                    <feMergeNode in="SourceGraphic"/>
+                  </feMerge>
+                </filter>
+                <filter id="glow-accent" x="-50%" y="-50%" width="200%" height="200%">
+                  <feGaussianBlur stdDeviation="3" result="blur"/>
+                  <feMerge>
+                    <feMergeNode in="blur"/>
+                    <feMergeNode in="SourceGraphic"/>
+                  </feMerge>
+                </filter>
+                <filter id="glow-success" x="-50%" y="-50%" width="200%" height="200%">
+                  <feGaussianBlur stdDeviation="3" result="blur"/>
+                  <feMerge>
+                    <feMergeNode in="blur"/>
+                    <feMergeNode in="SourceGraphic"/>
+                  </feMerge>
+                </filter>
+              </defs>
+
+              <!-- 连线1: 视频流输入 → 车辆检测 -->
+              <path d="M 188,120 C 230,120 240,180 280,180"
+                    stroke="#69E7FF" stroke-width="2" fill="none" opacity="0.7"
+                    marker-end="url(#arrow-accent)" filter="url(#glow-accent)"
+                    class="connection-line"/>
+
+              <!-- 连线2: 车辆检测 → 车牌识别 (上方分支) -->
+              <path d="M 456,168 C 500,168 510,108 550,108"
+                    stroke="#9B82FF" stroke-width="2" fill="none" opacity="0.7"
+                    marker-end="url(#arrow-primary)" filter="url(#glow-primary)"
+                    class="connection-line"/>
+
+              <!-- 连线3: 车辆检测 → 类型分类 (下方分支) -->
+              <path d="M 456,192 C 500,192 510,268 550,268"
+                    stroke="#9B82FF" stroke-width="2" fill="none" opacity="0.7"
+                    marker-end="url(#arrow-primary)" filter="url(#glow-primary)"
+                    class="connection-line"/>
+
+              <!-- 连线4: 车牌识别 → 结果输出 -->
+              <path d="M 726,108 C 770,108 770,198 810,198"
+                    stroke="#62FAD3" stroke-width="2" fill="none" opacity="0.7"
+                    marker-end="url(#arrow-success)" filter="url(#glow-success)"
+                    class="connection-line"/>
+
+              <!-- 连线5: 类型分类 → 结果输出 -->
+              <path d="M 726,268 C 770,268 770,222 810,222"
+                    stroke="#62FAD3" stroke-width="2" fill="none" opacity="0.7"
+                    marker-end="url(#arrow-success)" filter="url(#glow-success)"
+                    class="connection-line"/>
+            </svg>
+
+            <!-- 条件分支标注 -->
+            <div class="condition-label glass text-accent font-medium" style="left: 468px; top: 125px;">
+              置信度&gt;0.7
+            </div>
+            <div class="condition-label glass text-on-surface-variant" style="left: 468px; top: 225px;">
+              默认分支
+            </div>
+
+            <!-- === DAG 节点 === -->
+
+            <!-- 节点1: 视频流输入 (输入节点) -->
+            <div id="node-video-input" class="wf-node wf-node-input" data-node-type="input" data-node-id="video-input" style="left: 12px; top: 98px;">
+              <div class="port port-output" data-port="out-1"></div>
+              <div class="flex items-center gap-2.5 px-3 py-2.5">
+                <div class="w-8 h-8 rounded-lg bg-accent/20 flex items-center justify-center shrink-0">
+                  <i data-lucide="video" class="w-4 h-4 text-accent"></i>
+                </div>
+                <div>
+                  <div class="text-xs font-semibold text-accent">视频流输入</div>
+                  <div class="text-[10px] text-on-surface-variant mt-0.5">INPUT</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 节点2: 车辆检测 (处理节点) -->
+            <div id="node-vehicle-detect" class="wf-node wf-node-process selected" data-node-type="process" data-node-id="vehicle-detect" style="left: 280px; top: 158px;">
+              <div class="port port-input" data-port="in-1"></div>
+              <div class="port port-output" data-port="out-1" style="top: 35%;"></div>
+              <div class="port port-output" data-port="out-2" style="top: 65%;"></div>
+              <div class="flex items-center gap-2.5 px-3 py-2.5">
+                <div class="w-8 h-8 rounded-lg bg-primary/20 flex items-center justify-center shrink-0">
+                  <i data-lucide="car" class="w-4 h-4 text-primary-container"></i>
+                </div>
+                <div>
+                  <div class="text-xs font-semibold text-primary-container">车辆检测</div>
+                  <div class="text-[10px] text-on-surface-variant mt-0.5">YOLOv8-Detect</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 节点3: 车牌识别 (处理节点) -->
+            <div id="node-plate-recognize" class="wf-node wf-node-process" data-node-type="process" data-node-id="plate-recognize" style="left: 550px; top: 86px;">
+              <div class="port port-input" data-port="in-1"></div>
+              <div class="port port-output" data-port="out-1"></div>
+              <div class="flex items-center gap-2.5 px-3 py-2.5">
+                <div class="w-8 h-8 rounded-lg bg-primary/20 flex items-center justify-center shrink-0">
+                  <i data-lucide="scan-line" class="w-4 h-4 text-primary-container"></i>
+                </div>
+                <div>
+                  <div class="text-xs font-semibold text-primary-container">车牌识别</div>
+                  <div class="text-[10px] text-on-surface-variant mt-0.5">OCR-Plate</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 节点4: 类型分类 (处理节点) -->
+            <div id="node-type-classify" class="wf-node wf-node-process" data-node-type="process" data-node-id="type-classify" style="left: 550px; top: 246px;">
+              <div class="port port-input" data-port="in-1"></div>
+              <div class="port port-output" data-port="out-1"></div>
+              <div class="flex items-center gap-2.5 px-3 py-2.5">
+                <div class="w-8 h-8 rounded-lg bg-primary/20 flex items-center justify-center shrink-0">
+                  <i data-lucide="split" class="w-4 h-4 text-primary-container"></i>
+                </div>
+                <div>
+                  <div class="text-xs font-semibold text-primary-container">类型分类</div>
+                  <div class="text-[10px] text-on-surface-variant mt-0.5">ResNet-Classify</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 节点5: 结果输出 (输出节点) -->
+            <div id="node-result-output" class="wf-node wf-node-output" data-node-type="output" data-node-id="result-output" style="left: 810px; top: 188px;">
+              <div class="port port-input-green" data-port="in-1" style="top: 35%;"></div>
+              <div class="port port-input-green" data-port="in-2" style="top: 65%;"></div>
+              <div class="flex items-center gap-2.5 px-3 py-2.5">
+                <div class="w-8 h-8 rounded-lg bg-success/20 flex items-center justify-center shrink-0">
+                  <i data-lucide="log-out" class="w-4 h-4 text-success"></i>
+                </div>
+                <div>
+                  <div class="text-xs font-semibold text-success">结果输出</div>
+                  <div class="text-[10px] text-on-surface-variant mt-0.5">OUTPUT</div>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- === 节点库面板 (30%) === -->
+        <div class="shrink-0 border-l border-outline-variant/10 bg-surface-container-lowest overflow-y-auto" style="width: 30%">
+          <div class="p-4">
+            <div class="flex items-center gap-2 mb-4">
+              <i data-lucide="library" class="w-4 h-4 text-primary"></i>
+              <h2 class="text-sm font-bold text-on-surface">节点库</h2>
+            </div>
+
+            <!-- 分类: 输入节点 -->
+            <div class="mb-2">
+              <button id="cat-input-toggle" class="w-full flex items-center justify-between px-3 py-2 rounded-lg hover:bg-surface-container transition-colors">
+                <div class="flex items-center gap-2">
+                  <div class="w-2 h-2 rounded-full bg-accent"></div>
+                  <span class="text-xs font-semibold text-on-surface">输入节点</span>
+                  <span class="text-[10px] text-on-surface-variant bg-surface-container px-1.5 py-0.5 rounded">4</span>
+                </div>
+                <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-on-surface-variant node-category-chevron open" id="chevron-input"></i>
+              </button>
+              <div id="cat-input-content" class="node-category-content open mt-1 space-y-1 px-1">
+                <!-- 列表-输入节点1 -->
+                <div class="node-lib-item flex items-center gap-2.5 px-3 py-2 rounded-lg" data-lib-node="视频流输入">
+                  <div class="w-7 h-7 rounded-md bg-accent/15 flex items-center justify-center shrink-0">
+                    <i data-lucide="video" class="w-3.5 h-3.5 text-accent"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <div class="text-xs font-medium text-on-surface truncate">视频流输入</div>
+                    <div class="text-[10px] text-on-surface-variant truncate">RTSP/RTMP视频流接入</div>
+                  </div>
+                </div>
+                <!-- 列表-输入节点2 -->
+                <div class="node-lib-item flex items-center gap-2.5 px-3 py-2 rounded-lg" data-lib-node="图片输入">
+                  <div class="w-7 h-7 rounded-md bg-accent/15 flex items-center justify-center shrink-0">
+                    <i data-lucide="image" class="w-3.5 h-3.5 text-accent"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <div class="text-xs font-medium text-on-surface truncate">图片输入</div>
+                    <div class="text-[10px] text-on-surface-variant truncate">批量图片文件加载</div>
+                  </div>
+                </div>
+                <!-- 列表-输入节点3 -->
+                <div class="node-lib-item flex items-center gap-2.5 px-3 py-2 rounded-lg" data-lib-node="API输入">
+                  <div class="w-7 h-7 rounded-md bg-accent/15 flex items-center justify-center shrink-0">
+                    <i data-lucide="globe" class="w-3.5 h-3.5 text-accent"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <div class="text-xs font-medium text-on-surface truncate">API输入</div>
+                    <div class="text-[10px] text-on-surface-variant truncate">HTTP接口数据拉取</div>
+                  </div>
+                </div>
+                <!-- 列表-输入节点4 -->
+                <div class="node-lib-item flex items-center gap-2.5 px-3 py-2 rounded-lg" data-lib-node="文件输入">
+                  <div class="w-7 h-7 rounded-md bg-accent/15 flex items-center justify-center shrink-0">
+                    <i data-lucide="file-input" class="w-3.5 h-3.5 text-accent"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <div class="text-xs font-medium text-on-surface truncate">文件输入</div>
+                    <div class="text-[10px] text-on-surface-variant truncate">CSV/JSON文件读取</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 分类: 处理节点 -->
+            <div class="mb-2">
+              <button id="cat-process-toggle" class="w-full flex items-center justify-between px-3 py-2 rounded-lg hover:bg-surface-container transition-colors">
+                <div class="flex items-center gap-2">
+                  <div class="w-2 h-2 rounded-full bg-primary-container"></div>
+                  <span class="text-xs font-semibold text-on-surface">处理节点</span>
+                  <span class="text-[10px] text-on-surface-variant bg-surface-container px-1.5 py-0.5 rounded">5</span>
+                </div>
+                <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-on-surface-variant node-category-chevron open" id="chevron-process"></i>
+              </button>
+              <div id="cat-process-content" class="node-category-content open mt-1 space-y-1 px-1">
+                <!-- 列表-处理节点1 -->
+                <div class="node-lib-item flex items-center gap-2.5 px-3 py-2 rounded-lg" data-lib-node="目标检测">
+                  <div class="w-7 h-7 rounded-md bg-primary/15 flex items-center justify-center shrink-0">
+                    <i data-lucide="scan-search" class="w-3.5 h-3.5 text-primary-container"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <div class="text-xs font-medium text-on-surface truncate">目标检测</div>
+                    <div class="text-[10px] text-on-surface-variant truncate">物体定位与边界框</div>
+                  </div>
+                </div>
+                <!-- 列表-处理节点2 -->
+                <div class="node-lib-item flex items-center gap-2.5 px-3 py-2 rounded-lg" data-lib-node="分类识别">
+                  <div class="w-7 h-7 rounded-md bg-primary/15 flex items-center justify-center shrink-0">
+                    <i data-lucide="tags" class="w-3.5 h-3.5 text-primary-container"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <div class="text-xs font-medium text-on-surface truncate">分类识别</div>
+                    <div class="text-[10px] text-on-surface-variant truncate">图像分类与标签</div>
+                  </div>
+                </div>
+                <!-- 列表-处理节点3 -->
+                <div class="node-lib-item flex items-center gap-2.5 px-3 py-2 rounded-lg" data-lib-node="数据转换">
+                  <div class="w-7 h-7 rounded-md bg-primary/15 flex items-center justify-center shrink-0">
+                    <i data-lucide="arrow-left-right" class="w-3.5 h-3.5 text-primary-container"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <div class="text-xs font-medium text-on-surface truncate">数据转换</div>
+                    <div class="text-[10px] text-on-surface-variant truncate">格式映射与清洗</div>
+                  </div>
+                </div>
+                <!-- 列表-处理节点4 -->
+                <div class="node-lib-item flex items-center gap-2.5 px-3 py-2 rounded-lg" data-lib-node="条件判断">
+                  <div class="w-7 h-7 rounded-md bg-primary/15 flex items-center justify-center shrink-0">
+                    <i data-lucide="git-branch" class="w-3.5 h-3.5 text-primary-container"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <div class="text-xs font-medium text-on-surface truncate">条件判断</div>
+                    <div class="text-[10px] text-on-surface-variant truncate">条件分支路由</div>
+                  </div>
+                </div>
+                <!-- 列表-处理节点5 -->
+                <div class="node-lib-item flex items-center gap-2.5 px-3 py-2 rounded-lg" data-lib-node="循环处理">
+                  <div class="w-7 h-7 rounded-md bg-primary/15 flex items-center justify-center shrink-0">
+                    <i data-lucide="repeat" class="w-3.5 h-3.5 text-primary-container"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <div class="text-xs font-medium text-on-surface truncate">循环处理</div>
+                    <div class="text-[10px] text-on-surface-variant truncate">迭代批量执行</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 分类: 输出节点 -->
+            <div class="mb-2">
+              <button id="cat-output-toggle" class="w-full flex items-center justify-between px-3 py-2 rounded-lg hover:bg-surface-container transition-colors">
+                <div class="flex items-center gap-2">
+                  <div class="w-2 h-2 rounded-full bg-success"></div>
+                  <span class="text-xs font-semibold text-on-surface">输出节点</span>
+                  <span class="text-[10px] text-on-surface-variant bg-surface-container px-1.5 py-0.5 rounded">4</span>
+                </div>
+                <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-on-surface-variant node-category-chevron" id="chevron-output"></i>
+              </button>
+              <div id="cat-output-content" class="node-category-content mt-1 space-y-1 px-1">
+                <!-- 列表-输出节点1 -->
+                <div class="node-lib-item flex items-center gap-2.5 px-3 py-2 rounded-lg" data-lib-node="结果输出">
+                  <div class="w-7 h-7 rounded-md bg-success/15 flex items-center justify-center shrink-0">
+                    <i data-lucide="log-out" class="w-3.5 h-3.5 text-success"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <div class="text-xs font-medium text-on-surface truncate">结果输出</div>
+                    <div class="text-[10px] text-on-surface-variant truncate">结构化结果聚合</div>
+                  </div>
+                </div>
+                <!-- 列表-输出节点2 -->
+                <div class="node-lib-item flex items-center gap-2.5 px-3 py-2 rounded-lg" data-lib-node="通知输出">
+                  <div class="w-7 h-7 rounded-md bg-success/15 flex items-center justify-center shrink-0">
+                    <i data-lucide="bell-ring" class="w-3.5 h-3.5 text-success"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <div class="text-xs font-medium text-on-surface truncate">通知输出</div>
+                    <div class="text-[10px] text-on-surface-variant truncate">告警/消息推送</div>
+                  </div>
+                </div>
+                <!-- 列表-输出节点3 -->
+                <div class="node-lib-item flex items-center gap-2.5 px-3 py-2 rounded-lg" data-lib-node="API回调">
+                  <div class="w-7 h-7 rounded-md bg-success/15 flex items-center justify-center shrink-0">
+                    <i data-lucide="webhook" class="w-3.5 h-3.5 text-success"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <div class="text-xs font-medium text-on-surface truncate">API回调</div>
+                    <div class="text-[10px] text-on-surface-variant truncate">HTTP结果回传</div>
+                  </div>
+                </div>
+                <!-- 列表-输出节点4 -->
+                <div class="node-lib-item flex items-center gap-2.5 px-3 py-2 rounded-lg" data-lib-node="文件存储">
+                  <div class="w-7 h-7 rounded-md bg-success/15 flex items-center justify-center shrink-0">
+                    <i data-lucide="hard-drive" class="w-3.5 h-3.5 text-success"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <div class="text-xs font-medium text-on-surface truncate">文件存储</div>
+                    <div class="text-[10px] text-on-surface-variant truncate">结果持久化写入</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+
+      <!-- === 底部节点属性面板 === -->
+      <div id="prop-panel" class="prop-panel shrink-0 border-t border-outline-variant/10 bg-surface-container-lowest" style="height: 220px;">
+        <div class="flex items-center justify-between px-4 py-2 border-b border-outline-variant/10">
+          <div class="flex items-center gap-2">
+            <i data-lucide="settings-2" class="w-4 h-4 text-primary"></i>
+            <span id="prop-node-name" class="text-sm font-semibold text-on-surface">车辆检测</span>
+            <span id="prop-node-type-badge" class="inline-flex items-center px-2 py-0.5 rounded-sm text-[10px] font-medium bg-primary/15 text-primary-container">处理节点</span>
+          </div>
+          <button id="btn-close-prop" class="p-1 rounded hover:bg-surface-container transition-colors">
+            <i data-lucide="x" class="w-4 h-4 text-on-surface-variant"></i>
+          </button>
+        </div>
+        <div class="flex gap-6 px-4 py-3 overflow-x-auto">
+          <!-- 参数配置 -->
+          <div class="min-w-[320px]">
+            <div class="text-xs font-semibold text-on-surface-variant mb-2 uppercase tracking-wider">参数配置</div>
+            <div class="space-y-2.5">
+              <div class="flex items-center gap-3">
+                <label class="text-xs text-on-surface-variant w-20 shrink-0">模型选择</label>
+                <select id="prop-model" class="flex-1 bg-surface-container border-none rounded-md px-3 py-1.5 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30">
+                  <option>YOLOv8n</option>
+                  <option>YOLOv8s</option>
+                  <option>YOLOv8m</option>
+                  <option>YOLOv8l</option>
+                </select>
+              </div>
+              <div class="flex items-center gap-3">
+                <label class="text-xs text-on-surface-variant w-20 shrink-0">置信阈值</label>
+                <input id="prop-threshold" type="number" value="0.7" step="0.05" min="0" max="1"
+                       class="flex-1 bg-surface-container border-none rounded-md px-3 py-1.5 text-sm text-on-surface
+                              focus:outline-none focus:ring-2 focus:ring-primary/30" />
+              </div>
+              <div class="flex items-center gap-3">
+                <label class="text-xs text-on-surface-variant w-20 shrink-0">标签过滤</label>
+                <input id="prop-labels" type="text" value="car, truck, bus"
+                       class="flex-1 bg-surface-container border-none rounded-md px-3 py-1.5 text-sm text-on-surface
+                              focus:outline-none focus:ring-2 focus:ring-primary/30" />
+              </div>
+              <div class="flex items-center gap-3">
+                <label class="text-xs text-on-surface-variant w-20 shrink-0">NMS阈值</label>
+                <input id="prop-nms" type="number" value="0.45" step="0.05" min="0" max="1"
+                       class="flex-1 bg-surface-container border-none rounded-md px-3 py-1.5 text-sm text-on-surface
+                              focus:outline-none focus:ring-2 focus:ring-primary/30" />
+              </div>
+            </div>
+          </div>
+          <!-- 输入端口 -->
+          <div class="min-w-[200px]">
+            <div class="text-xs font-semibold text-on-surface-variant mb-2 uppercase tracking-wider">输入端口</div>
+            <div class="space-y-1.5">
+              <div class="flex items-center gap-2 px-2 py-1.5 rounded-md bg-surface-container/60">
+                <div class="w-2 h-2 rounded-full bg-accent"></div>
+                <span class="text-xs text-on-surface">in-1</span>
+                <span class="text-[10px] text-on-surface-variant ml-auto">视频帧数据</span>
+              </div>
+            </div>
+          </div>
+          <!-- 输出端口 -->
+          <div class="min-w-[240px]">
+            <div class="text-xs font-semibold text-on-surface-variant mb-2 uppercase tracking-wider">输出端口</div>
+            <div class="space-y-1.5">
+              <div class="flex items-center gap-2 px-2 py-1.5 rounded-md bg-surface-container/60">
+                <div class="w-2 h-2 rounded-full bg-primary-container"></div>
+                <span class="text-xs text-on-surface">out-1</span>
+                <span class="text-[10px] text-on-surface-variant ml-auto">高置信度车辆</span>
+              </div>
+              <div class="flex items-center gap-2 px-2 py-1.5 rounded-md bg-surface-container/60">
+                <div class="w-2 h-2 rounded-full bg-primary-container"></div>
+                <span class="text-xs text-on-surface">out-2</span>
+                <span class="text-[10px] text-on-surface-variant ml-auto">全部检测车辆</span>
+              </div>
+            </div>
+          </div>
+          <!-- 运行信息 -->
+          <div class="min-w-[180px]">
+            <div class="text-xs font-semibold text-on-surface-variant mb-2 uppercase tracking-wider">运行信息</div>
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between px-2 py-1.5">
+                <span class="text-xs text-on-surface-variant">平均耗时</span>
+                <span class="text-xs font-medium text-on-surface">42ms</span>
+              </div>
+              <div class="flex items-center justify-between px-2 py-1.5">
+                <span class="text-xs text-on-surface-variant">GPU占用</span>
+                <span class="text-xs font-medium text-warning">68%</span>
+              </div>
+              <div class="flex items-center justify-between px-2 py-1.5">
+                <span class="text-xs text-on-surface-variant">上次运行</span>
+                <span class="text-xs font-medium text-on-surface">成功</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </main>
+    <!-- @main-content:end -->
+  </div>
+
+  <script>
+  $(function() {
+
+    // === 节点点击选中 ===
+    $('#canvas-area').on('click', '.wf-node', function(e) {
+      e.stopPropagation();
+      // 移除所有选中
+      $('.wf-node').removeClass('selected');
+      // 选中当前
+      $(this).addClass('selected');
+
+      const nodeId = $(this).data('node-id');
+      const nodeType = $(this).data('node-type');
+      const nodeName = $(this).find('.text-xs.font-semibold').first().text();
+
+      // 更新属性面板
+      updatePropPanel(nodeId, nodeName, nodeType);
+
+      // 显示属性面板
+      $('#prop-panel').removeClass('hidden-panel');
+    });
+
+    // 点击画布空白区域取消选中
+    $('#canvas-area').on('click', function(e) {
+      if ($(e.target).closest('.wf-node').length === 0) {
+        $('.wf-node').removeClass('selected');
+        $('#prop-panel').addClass('hidden-panel');
+      }
+    });
+
+    // === 更新属性面板 ===
+    function updatePropPanel(nodeId, nodeName, nodeType) {
+      $('#prop-node-name').text(nodeName);
+
+      // 更新类型标签
+      const typeMap = {
+        'input': { text: '输入节点', cls: 'bg-accent/15 text-accent' },
+        'process': { text: '处理节点', cls: 'bg-primary/15 text-primary-container' },
+        'output': { text: '输出节点', cls: 'bg-success/15 text-success' }
+      };
+      const typeInfo = typeMap[nodeType] || typeMap['process'];
+      $('#prop-node-type-badge')
+        .text(typeInfo.text)
+        .removeClass('bg-accent/15 text-accent bg-primary/15 text-primary-container bg-success/15 text-success')
+        .addClass(typeInfo.cls);
+
+      // 根据不同节点更新参数表单内容
+      // 注: 原型中展示默认的"车辆检测"参数配置，其他节点点击时仅更新名称和类型标签
+      // 后续开发应：根据 nodeId 查找对应节点的参数模板，动态替换参数表单区域
+    }
+
+    // === 关闭属性面板 ===
+    $('#btn-close-prop').on('click', function() {
+      $('#prop-panel').addClass('hidden-panel');
+      $('.wf-node').removeClass('selected');
+    });
+
+    // === 节点库折叠面板 ===
+    $('#cat-input-toggle').on('click', function() {
+      $('#cat-input-content').toggleClass('open');
+      $('#chevron-input').toggleClass('open');
+    });
+    $('#cat-process-toggle').on('click', function() {
+      $('#cat-process-content').toggleClass('open');
+      $('#chevron-process').toggleClass('open');
+    });
+    $('#cat-output-toggle').on('click', function() {
+      $('#cat-output-content').toggleClass('open');
+      $('#chevron-output').toggleClass('open');
+    });
+
+    // === 节点库拖拽到画布 ===
+    // 注: 拖拽添加节点为复杂交互，原型仅绑定事件入口
+    // 后续应实现：
+    // 1. mousedown 在 node-lib-item 上时，创建一个跟随鼠标的幽灵节点
+    // 2. mousemove 时移动幽灵节点位置
+    // 3. mouseup 在画布区域时，在对应位置创建新的 wf-node DOM 元素
+    // 4. 同时需要在 SVG 层添加新的连线占位
+    // 5. mouseup 在画布区域外时，销毁幽灵节点
+    $('.node-lib-item').on('mousedown', function() {
+      console.log('拖拽节点到画布:', $(this).data('lib-node'));
+    });
+
+    // === 保存按钮 ===
+    $('#btn-save').on('click', function() {
+      // 注: 保存工作流为复杂交互，原型仅展示反馈
+      // 后续应实现：
+      // 1. 收集画布上所有节点的位置、参数配置
+      // 2. 收集所有 SVG 连线的关系数据
+      // 3. 调用后端 API 保存工作流定义
+      // 4. 显示保存成功/失败的 toast 提示
+      const name = $('#workflow-name').val();
+      console.log('保存工作流:', name);
+      // 临时反馈
+      const $btn = $(this);
+      const origText = $btn.html();
+      $btn.html('<i data-lucide="check" class="w-3.5 h-3.5"></i>已保存');
+      lucide.createIcons();
+      setTimeout(function() {
+        $btn.html(origText);
+        lucide.createIcons();
+      }, 1500);
+    });
+
+    // === 另存为模板 ===
+    $('#btn-save-template').on('click', function() {
+      // 注: 另存为模板为复杂交互，后续应实现：
+      // 1. 弹出模态框，让用户输入模板名称和描述
+      // 2. 确认后调用 API 保存为模板
+      // 3. 显示成功提示
+      console.log('另存为模板');
+    });
+
+    // === 测试运行 ===
+    $('#btn-test-run').on('click', function() {
+      // 注: 测试运行为复杂交互，后续应实现：
+      // 1. 按拓扑顺序依次执行各节点
+      // 2. 每个执行中的节点显示 loading 状态（旋转图标）
+      // 3. 执行完成后显示成功/失败状态
+      // 4. 在画布上用流动动画展示数据流转
+      console.log('测试运行工作流');
+      const $btn = $(this);
+      const origText = $btn.html();
+      $btn.html('<i data-lucide="loader-2" class="w-3.5 h-3.5 text-success animate-spin"></i>运行中...');
+      lucide.createIcons();
+      setTimeout(function() {
+        $btn.html('<i data-lucide="check-circle" class="w-3.5 h-3.5 text-success"></i>运行完成');
+        lucide.createIcons();
+        setTimeout(function() {
+          $btn.html(origText);
+          lucide.createIcons();
+        }, 2000);
+      }, 2000);
+    });
+
+    // === 发布 ===
+    $('#btn-publish').on('click', function() {
+      // 注: 发布为复杂交互，后续应实现：
+      // 1. 校验工作流完整性（所有节点参数已填写、连线完整）
+      // 2. 弹出发布确认模态框，展示版本号等信息
+      // 3. 确认后调用 API 发布
+      // 4. 发布成功后跳转到 workflow-instances.html
+      console.log('发布工作流');
+    });
+
+    // === 全屏编辑 ===
+    $('#btn-fullscreen').on('click', function() {
+      // 注: 全屏编辑为复杂交互，后续应实现：
+      // 1. 隐藏侧边栏和顶部导航栏
+      // 2. 画布区占满整个视口
+      // 3. 工具栏改为浮动在画布上方
+      // 4. 按 ESC 退出全屏模式
+      console.log('切换全屏编辑模式');
+    });
+
+    // === 工作流名称编辑 ===
+    // 注: 输入框已可直接编辑，无需额外 JS
+    // 后续可添加：名称合法性校验、去重检查
+
+    // === 画布节点拖拽移动 ===
+    // 注: 节点拖拽为复杂交互，原型仅绑定事件入口
+    // 后续应实现：
+    // 1. mousedown 在 wf-node 上时，记录起始位置和鼠标偏移
+    // 2. mousemove 时更新节点的 left/top 样式
+    // 3. 同时更新 SVG 连线路径的坐标
+    // 4. mouseup 时结束拖拽
+    // 5. 限制节点不能拖出画布边界
+    $('.wf-node').on('mousedown', function(e) {
+      if ($(e.target).hasClass('port')) return; // 端口上不触发拖拽
+      console.log('开始拖拽节点:', $(this).data('node-id'));
+    });
+
+  });
+  </script>
+
+  <script>lucide.createIcons();</script>
+</body>
+
+</html>

@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <link href="https://lf-code-agent.coze.cn/obj/x-ai-cn/fonts/google/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/jquery/jquery-3.7.1.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/lucide/lucide-1.11.0.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/tailwindcss/tailwindcss-browser-4.2.4.min.js"></script>
+
+  <style type="text/tailwindcss">
+    @theme {
+      /* === 品牌色 === */
+      --color-primary:              #7C5CFF;
+      --color-primary-container:    #9B82FF;
+      --color-on-primary:           #ffffff;
+      /* === 背景 / 表面 === */
+      --color-background:                 #070A14;
+      --color-surface-container-lowest:   #0C1022;
+      --color-surface:                    #111528;
+      --color-surface-container:          #181D35;
+      --color-surface-container-high:     #1E2442;
+      --color-surface-container-highest:  #252C4F;
+      /* === 文字 === */
+      --color-on-surface:           #F7FAFF;
+      --color-on-surface-variant:   #9AA7C7;
+      /* === 功能色 === */
+      --color-success:  #62FAD3;
+      --color-error:    #FF6B8A;
+      --color-warning:  #FFD166;
+      /* === 边框 === */
+      --color-outline:          rgba(255,255,255,0.15);
+      --color-outline-variant:  rgba(255,255,255,0.08);
+      /* === 强调色 === */
+      --color-accent: #69E7FF;
+      /* === 圆角 === */
+      --radius-sm:   0.375rem;
+      --radius-md:   0.5rem;
+      --radius-lg:   0.75rem;
+      --radius-xl:   1rem;
+      --radius-2xl:  1.25rem;
+      --radius-full: 9999px;
+      /* === 阴影 === */
+      --shadow-card:   0 2px 12px rgba(0,0,0,0.4);
+      --shadow-float:  0 10px 30px rgba(0,0,0,0.5);
+      --shadow-dialog: 0 25px 60px rgba(0,0,0,0.6);
+      /* === 霓虹发光 === */
+      --shadow-glow-primary: 0 0 20px rgba(124,92,255,0.3);
+      --shadow-glow-accent:  0 0 20px rgba(105,231,255,0.3);
+      --shadow-glow-success: 0 0 16px rgba(98,250,211,0.25);
+      /* === 字体 === */
+      --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+    }
+  </style>
+
+  <style>
+    /* 毛玻璃效果 */
+    .glass {
+      background: rgba(255,255,255,0.06);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    .glass-strong {
+      background: rgba(255,255,255,0.1);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+    /* 霓虹发光文字 */
+    .text-glow-primary { text-shadow: 0 0 12px rgba(124,92,255,0.5); }
+    .text-glow-accent { text-shadow: 0 0 12px rgba(105,231,255,0.5); }
+    .text-glow-success { text-shadow: 0 0 12px rgba(98,250,211,0.5); }
+    /* 状态呼吸灯 */
+    @keyframes pulse-glow {
+      0%, 100% { opacity: 1; box-shadow: 0 0 6px currentColor; }
+      50% { opacity: 0.5; box-shadow: 0 0 2px currentColor; }
+    }
+    .animate-pulse-glow { animation: pulse-glow 2s ease-in-out infinite; }
+    /* 渐变按钮 */
+    .btn-gradient {
+      background: linear-gradient(135deg, #7C5CFF 0%, #69E7FF 100%);
+      color: #fff;
+      font-weight: 600;
+      transition: all 0.2s;
+    }
+    .btn-gradient:hover {
+      box-shadow: 0 0 24px rgba(124,92,255,0.4);
+      transform: translateY(-1px);
+    }
+    /* 侧边栏激活态 */
+    .nav-active {
+      background: rgba(124,92,255,0.15);
+      color: #7C5CFF;
+      border-left: 2px solid #7C5CFF;
+    }
+    /* 滚动条 */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.2); }
+
+    /* 环形进度条 */
+    .ring-progress {
+      transform: rotate(-90deg);
+    }
+    .ring-track {
+      fill: none;
+      stroke: rgba(255,255,255,0.06);
+    }
+    .ring-fill {
+      fill: none;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 1s ease;
+    }
+    /* 卡片微弱霓虹光晕 */
+    .card-glow-primary { box-shadow: 0 0 20px rgba(124,92,255,0.15), 0 2px 12px rgba(0,0,0,0.4); }
+    .card-glow-accent { box-shadow: 0 0 20px rgba(105,231,255,0.15), 0 2px 12px rgba(0,0,0,0.4); }
+    .card-glow-success { box-shadow: 0 0 20px rgba(98,250,211,0.15), 0 2px 12px rgba(0,0,0,0.4); }
+    .card-glow-warning { box-shadow: 0 0 20px rgba(255,209,102,0.15), 0 2px 12px rgba(0,0,0,0.4); }
+    /* 快捷按钮渐变图标背景 */
+    .icon-gradient-primary { background: linear-gradient(135deg, #7C5CFF 0%, #9B82FF 100%); }
+    .icon-gradient-accent { background: linear-gradient(135deg, #69E7FF 0%, #5BC0EB 100%); }
+    .icon-gradient-success { background: linear-gradient(135deg, #62FAD3 0%, #38D9A9 100%); }
+    .icon-gradient-warning { background: linear-gradient(135deg, #FFD166 0%, #FFA94D 100%); }
+    .icon-gradient-error { background: linear-gradient(135deg, #FF6B8A 0%, #E8456B 100%); }
+    .icon-gradient-mixed { background: linear-gradient(135deg, #7C5CFF 0%, #69E7FF 100%); }
+  </style>
+
+  <!-- 图片兜底 -->
+  <script>
+    document.addEventListener('error', function (e) {
+      const img = e.target;
+      if (img.tagName !== 'IMG' || img.dataset.fallback) return;
+      img.dataset.fallback = '1';
+      const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const cat = img.getAttribute('data-category') || '其他';
+      const alt = img.getAttribute('alt') || '';
+      const label = esc(alt.length > 8 ? alt.slice(0, 8) + '…' : alt);
+      const icons = { '人物': '👤', '自然风景': '🏞', '动物': '🐾', '建筑城市': '🏙', '运动体育': '⚽', '交通工具': '🚗', '食物': '🍽', '服饰时尚': '👗', '商业科技': '💼', '游戏娱乐': '🎮', '艺术': '🎨', '其他': '🖼' };
+      const icon = icons[cat] || '🖼';
+      const w = img.width || 400, h = img.height || 300;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="%23111528"/><text x="50%" y="45%" text-anchor="middle" font-size="${Math.min(w, h) * 0.18}" dominant-baseline="central">${icon}</text><text x="50%" y="68%" text-anchor="middle" font-size="${Math.min(w, h) * 0.07}" fill="%239AA7C7" font-family="system-ui,sans-serif" dominant-baseline="central">${label}</text></svg>`;
+      img.src = 'data:image/svg+xml,' + svg;
+    }, true);
+  </script>
+</head>
+
+<body class="bg-background text-on-surface font-sans min-h-screen">
+
+  <!-- @nav:start 导航组件 -->
+  <!-- 顶部导航栏 -->
+  <header class="sticky top-0 z-50 h-14 flex items-center justify-between px-5 glass-strong">
+    <div class="flex items-center gap-3">
+      <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-primary to-accent flex items-center justify-center">
+        <i data-lucide="brain" class="w-4 h-4 text-white"></i>
+      </div>
+      <span class="font-bold text-base text-glow-primary">SmartAI 算法工厂</span>
+    </div>
+    <div class="flex items-center gap-4">
+      <button class="relative p-2 rounded-lg hover:bg-surface-container transition-colors">
+        <i data-lucide="bell" class="w-4 h-4 text-on-surface-variant"></i>
+        <span class="absolute top-1 right-1 w-2 h-2 rounded-full bg-error"></span>
+      </button>
+      <div class="flex items-center gap-2">
+        <div class="w-7 h-7 rounded-full bg-gradient-to-br from-primary to-accent flex items-center justify-center text-xs font-bold text-white">初</div>
+        <span class="text-sm text-on-surface-variant">小初</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="flex" style="height: calc(100vh - 3.5rem)">
+    <!-- 侧边栏 -->
+    <aside class="w-56 shrink-0 bg-surface-container-lowest overflow-y-auto border-r border-outline-variant/10">
+      <div class="p-3 space-y-1">
+        <!-- 工作台 -->
+        <div class="mb-2">
+          <a href="dashboard.html" class="flex items-center gap-3 px-3 py-2.5 rounded-lg nav-active text-sm font-medium" aria-current="page">
+            <i data-lucide="layout-dashboard" class="w-4 h-4"></i>工作台
+          </a>
+        </div>
+        <!-- 智能预检 -->
+        <div class="mb-1">
+          <div class="px-3 py-1.5 text-xs font-semibold text-on-surface-variant/60 uppercase tracking-wider">智能预检</div>
+          <a href="upload-detect.html" class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-sm font-medium transition-colors">
+            <i data-lucide="scan-search" class="w-4 h-4"></i>上传检测
+          </a>
+          <a href="detect-tasks.html" class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-sm font-medium transition-colors">
+            <i data-lucide="list-checks" class="w-4 h-4"></i>检测任务
+          </a>
+          <a href="data-center.html" class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-sm font-medium transition-colors">
+            <i data-lucide="chart-bar" class="w-4 h-4"></i>数据中心
+          </a>
+        </div>
+        <!-- 模型训练 -->
+        <div class="mb-1">
+          <div class="px-3 py-1.5 text-xs font-semibold text-on-surface-variant/60 uppercase tracking-wider">模型训练</div>
+          <a href="training-tasks.html" class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-sm font-medium transition-colors">
+            <i data-lucide="flame" class="w-4 h-4"></i>训练任务
+          </a>
+          <a href="model-library.html" class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-sm font-medium transition-colors">
+            <i data-lucide="boxes" class="w-4 h-4"></i>模型库
+          </a>
+        </div>
+        <!-- 验证平台 -->
+        <div class="mb-1">
+          <div class="px-3 py-1.5 text-xs font-semibold text-on-surface-variant/60 uppercase tracking-wider">验证平台</div>
+          <a href="validation.html" class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-sm font-medium transition-colors">
+            <i data-lucide="shield-check" class="w-4 h-4"></i>模型验证
+          </a>
+        </div>
+        <!-- 标签系统 -->
+        <div class="mb-1">
+          <div class="px-3 py-1.5 text-xs font-semibold text-on-surface-variant/60 uppercase tracking-wider">标签系统</div>
+          <a href="label-management.html" class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-sm font-medium transition-colors">
+            <i data-lucide="tags" class="w-4 h-4"></i>标签管理
+          </a>
+        </div>
+        <!-- 智能工作流 -->
+        <div class="mb-1">
+          <div class="px-3 py-1.5 text-xs font-semibold text-on-surface-variant/60 uppercase tracking-wider">智能工作流</div>
+          <a href="workflow-designer.html" class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-sm font-medium transition-colors">
+            <i data-lucide="workflow" class="w-4 h-4"></i>流程设计器
+          </a>
+          <a href="workflow-instances.html" class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-sm font-medium transition-colors">
+            <i data-lucide="play-circle" class="w-4 h-4"></i>流程实例
+          </a>
+        </div>
+      </div>
+    </aside>
+    <!-- @nav:end 导航组件 -->
+
+    <!-- @main-content:start -->
+    <main class="flex-1 min-w-0 overflow-y-auto bg-background p-6">
+
+      <!-- 页面标题 -->
+      <div class="mb-8">
+        <h1 class="text-2xl font-bold text-on-surface">工作台</h1>
+        <p class="text-sm text-on-surface-variant mt-1">SmartAI算法工厂系统概览与快速操作</p>
+      </div>
+
+      <!-- 1. 顶部统计卡片行 -->
+      <div class="grid grid-cols-4 gap-5 mb-8">
+        <!-- 统计卡片-检测任务数 -->
+        <div id="stat-detect" class="glass rounded-xl p-5 card-glow-primary group hover:scale-[1.02] transition-all cursor-pointer">
+          <div class="flex items-center justify-between mb-3">
+            <div class="w-10 h-10 rounded-lg icon-gradient-primary flex items-center justify-center shadow-glow-primary">
+              <i data-lucide="scan-search" class="w-5 h-5 text-white"></i>
+            </div>
+            <i data-lucide="trending-up" class="w-4 h-4 text-success"></i>
+          </div>
+          <div class="text-2xl font-bold text-on-surface text-glow-primary">1,284</div>
+          <div class="text-xs text-on-surface-variant mt-1">检测任务数</div>
+          <div class="flex items-center gap-1 mt-2">
+            <span class="text-xs text-success font-medium">+12.5%</span>
+            <span class="text-xs text-on-surface-variant/50">较上周</span>
+          </div>
+        </div>
+        <!-- 统计卡片-训练模型数 -->
+        <div id="stat-model" class="glass rounded-xl p-5 card-glow-accent group hover:scale-[1.02] transition-all cursor-pointer">
+          <div class="flex items-center justify-between mb-3">
+            <div class="w-10 h-10 rounded-lg icon-gradient-accent flex items-center justify-center shadow-glow-accent">
+              <i data-lucide="brain" class="w-5 h-5 text-white"></i>
+            </div>
+            <i data-lucide="trending-up" class="w-4 h-4 text-success"></i>
+          </div>
+          <div class="text-2xl font-bold text-on-surface text-glow-accent">23</div>
+          <div class="text-xs text-on-surface-variant mt-1">训练模型数</div>
+          <div class="flex items-center gap-1 mt-2">
+            <span class="text-xs text-success font-medium">+3</span>
+            <span class="text-xs text-on-surface-variant/50">本月新增</span>
+          </div>
+        </div>
+        <!-- 统计卡片-数据集数 -->
+        <div id="stat-dataset" class="glass rounded-xl p-5 card-glow-success group hover:scale-[1.02] transition-all cursor-pointer">
+          <div class="flex items-center justify-between mb-3">
+            <div class="w-10 h-10 rounded-lg icon-gradient-success flex items-center justify-center shadow-glow-success">
+              <i data-lucide="database" class="w-5 h-5 text-white"></i>
+            </div>
+            <i data-lucide="trending-up" class="w-4 h-4 text-success"></i>
+          </div>
+          <div class="text-2xl font-bold text-on-surface text-glow-success">156</div>
+          <div class="text-xs text-on-surface-variant mt-1">数据集数</div>
+          <div class="flex items-center gap-1 mt-2">
+            <span class="text-xs text-success font-medium">+8.2%</span>
+            <span class="text-xs text-on-surface-variant/50">较上月</span>
+          </div>
+        </div>
+        <!-- 统计卡片-标签类别数 -->
+        <div id="stat-label" class="glass rounded-xl p-5 card-glow-warning group hover:scale-[1.02] transition-all cursor-pointer">
+          <div class="flex items-center justify-between mb-3">
+            <div class="w-10 h-10 rounded-lg icon-gradient-warning flex items-center justify-center" style="box-shadow: 0 0 16px rgba(255,209,102,0.25);">
+              <i data-lucide="tags" class="w-5 h-5 text-white"></i>
+            </div>
+            <i data-lucide="minus" class="w-4 h-4 text-on-surface-variant/50"></i>
+          </div>
+          <div class="text-2xl font-bold text-on-surface" style="text-shadow: 0 0 12px rgba(255,209,102,0.5);">89</div>
+          <div class="text-xs text-on-surface-variant mt-1">标签类别数</div>
+          <div class="flex items-center gap-1 mt-2">
+            <span class="text-xs text-on-surface-variant/50">与上周持平</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. 资源监控区 + 最近活动列表 -->
+      <div class="grid grid-cols-3 gap-5 mb-8">
+        <!-- 资源监控 -->
+        <div class="glass rounded-xl p-5 col-span-1">
+          <div class="flex items-center justify-between mb-5">
+            <h2 class="text-base font-semibold text-on-surface">资源监控</h2>
+            <span class="flex items-center gap-1.5 text-xs text-success">
+              <span class="w-1.5 h-1.5 rounded-full bg-success animate-pulse-glow" style="color: #62FAD3;"></span>
+              运行中
+            </span>
+          </div>
+          <div class="flex flex-col items-center gap-5">
+            <!-- CPU使用率 -->
+            <div id="ring-cpu" class="flex items-center gap-4 w-full">
+              <div class="relative w-20 h-20 shrink-0">
+                <svg class="ring-progress w-20 h-20" viewBox="0 0 80 80">
+                  <circle class="ring-track" cx="40" cy="40" r="34" stroke-width="6"/>
+                  <circle class="ring-fill" cx="40" cy="40" r="34" stroke-width="6"
+                    stroke="#7C5CFF" stroke-dasharray="213.6" stroke-dashoffset="70.5"
+                    style="filter: drop-shadow(0 0 6px rgba(124,92,255,0.5));"/>
+                </svg>
+                <div class="absolute inset-0 flex items-center justify-center">
+                  <span class="text-sm font-bold text-primary">67%</span>
+                </div>
+              </div>
+              <div class="flex-1">
+                <div class="text-sm font-medium text-on-surface">CPU 使用率</div>
+                <div class="text-xs text-on-surface-variant mt-0.5">32 核心 / 21 活跃</div>
+                <div class="mt-2 w-full h-1.5 rounded-full bg-surface-container">
+                  <div class="h-full rounded-full bg-primary" style="width: 67%; box-shadow: 0 0 8px rgba(124,92,255,0.4);"></div>
+                </div>
+              </div>
+            </div>
+            <!-- GPU使用率 -->
+            <div id="ring-gpu" class="flex items-center gap-4 w-full">
+              <div class="relative w-20 h-20 shrink-0">
+                <svg class="ring-progress w-20 h-20" viewBox="0 0 80 80">
+                  <circle class="ring-track" cx="40" cy="40" r="34" stroke-width="6"/>
+                  <circle class="ring-fill" cx="40" cy="40" r="34" stroke-width="6"
+                    stroke="#FF6B8A" stroke-dasharray="213.6" stroke-dashoffset="38.4"
+                    style="filter: drop-shadow(0 0 6px rgba(255,107,138,0.5));"/>
+                </svg>
+                <div class="absolute inset-0 flex items-center justify-center">
+                  <span class="text-sm font-bold text-error">82%</span>
+                </div>
+              </div>
+              <div class="flex-1">
+                <div class="text-sm font-medium text-on-surface">GPU 使用率</div>
+                <div class="text-xs text-on-surface-variant mt-0.5">8 卡 / 6 活跃</div>
+                <div class="mt-2 w-full h-1.5 rounded-full bg-surface-container">
+                  <div class="h-full rounded-full bg-error" style="width: 82%; box-shadow: 0 0 8px rgba(255,107,138,0.4);"></div>
+                </div>
+              </div>
+            </div>
+            <!-- 内存使用率 -->
+            <div id="ring-memory" class="flex items-center gap-4 w-full">
+              <div class="relative w-20 h-20 shrink-0">
+                <svg class="ring-progress w-20 h-20" viewBox="0 0 80 80">
+                  <circle class="ring-track" cx="40" cy="40" r="34" stroke-width="6"/>
+                  <circle class="ring-fill" cx="40" cy="40" r="34" stroke-width="6"
+                    stroke="#62FAD3" stroke-dasharray="213.6" stroke-dashoffset="98.3"
+                    style="filter: drop-shadow(0 0 6px rgba(98,250,211,0.5));"/>
+                </svg>
+                <div class="absolute inset-0 flex items-center justify-center">
+                  <span class="text-sm font-bold text-success">54%</span>
+                </div>
+              </div>
+              <div class="flex-1">
+                <div class="text-sm font-medium text-on-surface">内存使用率</div>
+                <div class="text-xs text-on-surface-variant mt-0.5">128 GB / 69 GB 已用</div>
+                <div class="mt-2 w-full h-1.5 rounded-full bg-surface-container">
+                  <div class="h-full rounded-full bg-success" style="width: 54%; box-shadow: 0 0 8px rgba(98,250,211,0.4);"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 最近活动列表 -->
+        <div class="glass rounded-xl p-5 col-span-2">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-base font-semibold text-on-surface">最近活动</h2>
+            <a href="detect-tasks.html" class="text-xs text-primary font-medium hover:underline">查看全部</a>
+          </div>
+          <div class="space-y-0 divide-y divide-outline-variant/10">
+            <!-- 活动列表-记录1 -->
+            <div class="flex items-center justify-between py-3">
+              <div class="flex items-center gap-3 flex-1 min-w-0">
+                <div class="w-8 h-8 rounded-lg icon-gradient-primary flex items-center justify-center shrink-0">
+                  <i data-lucide="scan-search" class="w-4 h-4 text-white"></i>
+                </div>
+                <div class="flex-1 min-w-0">
+                  <div class="text-sm font-medium text-on-surface truncate">缺陷检测任务 #2024-1087 完成</div>
+                  <div class="text-xs text-on-surface-variant mt-0.5 flex items-center gap-2">
+                    <span>张伟</span>
+                    <span class="text-on-surface-variant/30">·</span>
+                    <span>2 分钟前</span>
+                  </div>
+                </div>
+              </div>
+              <span class="inline-flex items-center px-2 py-0.5 rounded-sm text-xs font-medium bg-success/15 text-success shrink-0">已完成</span>
+            </div>
+            <!-- 活动列表-记录2 -->
+            <div class="flex items-center justify-between py-3">
+              <div class="flex items-center gap-3 flex-1 min-w-0">
+                <div class="w-8 h-8 rounded-lg icon-gradient-accent flex items-center justify-center shrink-0">
+                  <i data-lucide="flame" class="w-4 h-4 text-white"></i>
+                </div>
+                <div class="flex-1 min-w-0">
+                  <div class="text-sm font-medium text-on-surface truncate">YOLOv8-Defect 模型训练中</div>
+                  <div class="text-xs text-on-surface-variant mt-0.5 flex items-center gap-2">
+                    <span>李明</span>
+                    <span class="text-on-surface-variant/30">·</span>
+                    <span>15 分钟前</span>
+                  </div>
+                </div>
+              </div>
+              <span class="inline-flex items-center px-2 py-0.5 rounded-sm text-xs font-medium bg-primary/15 text-primary shrink-0">
+                <span class="w-1.5 h-1.5 rounded-full bg-primary animate-pulse-glow mr-1" style="color: #7C5CFF;"></span>
+                进行中
+              </span>
+            </div>
+            <!-- 活动列表-记录3 -->
+            <div class="flex items-center justify-between py-3">
+              <div class="flex items-center gap-3 flex-1 min-w-0">
+                <div class="w-8 h-8 rounded-lg icon-gradient-success flex items-center justify-center shrink-0">
+                  <i data-lucide="upload" class="w-4 h-4 text-white"></i>
+                </div>
+                <div class="flex-1 min-w-0">
+                  <div class="text-sm font-medium text-on-surface truncate">上传数据集「PCB-A-2024」到数据中心</div>
+                  <div class="text-xs text-on-surface-variant mt-0.5 flex items-center gap-2">
+                    <span>王芳</span>
+                    <span class="text-on-surface-variant/30">·</span>
+                    <span>1 小时前</span>
+                  </div>
+                </div>
+              </div>
+              <span class="inline-flex items-center px-2 py-0.5 rounded-sm text-xs font-medium bg-success/15 text-success shrink-0">已完成</span>
+            </div>
+            <!-- 活动列表-记录4 -->
+            <div class="flex items-center justify-between py-3">
+              <div class="flex items-center gap-3 flex-1 min-w-0">
+                <div class="w-8 h-8 rounded-lg icon-gradient-warning flex items-center justify-center shrink-0">
+                  <i data-lucide="shield-check" class="w-4 h-4 text-white"></i>
+                </div>
+                <div class="flex-1 min-w-0">
+                  <div class="text-sm font-medium text-on-surface truncate">ResNet50-Cls 模型验证报告生成</div>
+                  <div class="text-xs text-on-surface-variant mt-0.5 flex items-center gap-2">
+                    <span>赵磊</span>
+                    <span class="text-on-surface-variant/30">·</span>
+                    <span>3 小时前</span>
+                  </div>
+                </div>
+              </div>
+              <span class="inline-flex items-center px-2 py-0.5 rounded-sm text-xs font-medium bg-warning/15 text-warning shrink-0">待审核</span>
+            </div>
+            <!-- 活动列表-记录5 -->
+            <div class="flex items-center justify-between py-3">
+              <div class="flex items-center gap-3 flex-1 min-w-0">
+                <div class="w-8 h-8 rounded-lg icon-gradient-mixed flex items-center justify-center shrink-0">
+                  <i data-lucide="workflow" class="w-4 h-4 text-white"></i>
+                </div>
+                <div class="flex-1 min-w-0">
+                  <div class="text-sm font-medium text-on-surface truncate">自动质检工作流 v2.3 发布上线</div>
+                  <div class="text-xs text-on-surface-variant mt-0.5 flex items-center gap-2">
+                    <span>陈婷</span>
+                    <span class="text-on-surface-variant/30">·</span>
+                    <span>昨天 18:30</span>
+                  </div>
+                </div>
+              </div>
+              <span class="inline-flex items-center px-2 py-0.5 rounded-sm text-xs font-medium bg-success/15 text-success shrink-0">已完成</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. 快速操作区 + 收藏夹 -->
+      <div class="grid grid-cols-3 gap-5">
+        <!-- 快速操作区 -->
+        <div class="glass rounded-xl p-5 col-span-2">
+          <h2 class="text-base font-semibold text-on-surface mb-4">快速操作</h2>
+          <div class="grid grid-cols-3 gap-3">
+            <!-- 快速操作-创建检测任务 -->
+            <a id="btn-quick-detect" href="upload-detect.html" class="flex items-center gap-3 p-4 rounded-lg bg-surface-container/50 hover:bg-surface-container transition-colors group">
+              <div class="w-10 h-10 rounded-lg icon-gradient-primary flex items-center justify-center shrink-0 group-hover:shadow-glow-primary transition-all">
+                <i data-lucide="scan-search" class="w-5 h-5 text-white"></i>
+              </div>
+              <div>
+                <div class="text-sm font-medium text-on-surface">创建检测任务</div>
+                <div class="text-xs text-on-surface-variant mt-0.5">上传图片进行AI检测</div>
+              </div>
+            </a>
+            <!-- 快速操作-上传数据 -->
+            <a id="btn-quick-upload" href="data-center.html" class="flex items-center gap-3 p-4 rounded-lg bg-surface-container/50 hover:bg-surface-container transition-colors group">
+              <div class="w-10 h-10 rounded-lg icon-gradient-success flex items-center justify-center shrink-0 group-hover:shadow-glow-success transition-all">
+                <i data-lucide="upload" class="w-5 h-5 text-white"></i>
+              </div>
+              <div>
+                <div class="text-sm font-medium text-on-surface">上传数据</div>
+                <div class="text-xs text-on-surface-variant mt-0.5">导入训练和检测数据集</div>
+              </div>
+            </a>
+            <!-- 快速操作-训练模型 -->
+            <a id="btn-quick-train" href="training-tasks.html" class="flex items-center gap-3 p-4 rounded-lg bg-surface-container/50 hover:bg-surface-container transition-colors group">
+              <div class="w-10 h-10 rounded-lg icon-gradient-accent flex items-center justify-center shrink-0 group-hover:shadow-glow-accent transition-all">
+                <i data-lucide="flame" class="w-5 h-5 text-white"></i>
+              </div>
+              <div>
+                <div class="text-sm font-medium text-on-surface">训练模型</div>
+                <div class="text-xs text-on-surface-variant mt-0.5">启动模型训练任务</div>
+              </div>
+            </a>
+            <!-- 快速操作-验证模型 -->
+            <a id="btn-quick-validate" href="validation.html" class="flex items-center gap-3 p-4 rounded-lg bg-surface-container/50 hover:bg-surface-container transition-colors group">
+              <div class="w-10 h-10 rounded-lg icon-gradient-warning flex items-center justify-center shrink-0 transition-all" style="box-shadow: none;">
+                <i data-lucide="shield-check" class="w-5 h-5 text-white"></i>
+              </div>
+              <div>
+                <div class="text-sm font-medium text-on-surface">验证模型</div>
+                <div class="text-xs text-on-surface-variant mt-0.5">评估模型性能指标</div>
+              </div>
+            </a>
+            <!-- 快速操作-设计工作流 -->
+            <a id="btn-quick-workflow" href="workflow-designer.html" class="flex items-center gap-3 p-4 rounded-lg bg-surface-container/50 hover:bg-surface-container transition-colors group">
+              <div class="w-10 h-10 rounded-lg icon-gradient-mixed flex items-center justify-center shrink-0 transition-all">
+                <i data-lucide="workflow" class="w-5 h-5 text-white"></i>
+              </div>
+              <div>
+                <div class="text-sm font-medium text-on-surface">设计工作流</div>
+                <div class="text-xs text-on-surface-variant mt-0.5">编排自动化处理流程</div>
+              </div>
+            </a>
+            <!-- 快速操作-查看API文档 -->
+            <a id="btn-quick-api" href="#" class="flex items-center gap-3 p-4 rounded-lg bg-surface-container/50 hover:bg-surface-container transition-colors group">
+              <div class="w-10 h-10 rounded-lg icon-gradient-error flex items-center justify-center shrink-0 transition-all">
+                <i data-lucide="file-code-2" class="w-5 h-5 text-white"></i>
+              </div>
+              <div>
+                <div class="text-sm font-medium text-on-surface">查看API文档</div>
+                <div class="text-xs text-on-surface-variant mt-0.5">接口规范与调用示例</div>
+              </div>
+            </a>
+          </div>
+        </div>
+
+        <!-- 收藏夹区域 -->
+        <div class="glass rounded-xl p-5 col-span-1">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-base font-semibold text-on-surface">收藏夹</h2>
+            <button id="btn-fav-manage" class="text-xs text-on-surface-variant hover:text-primary transition-colors">
+              <i data-lucide="settings-2" class="w-3.5 h-3.5 inline-block"></i>
+            </button>
+          </div>
+          <div class="space-y-2.5">
+            <!-- 收藏-检测任务 -->
+            <a id="fav-detect" href="detect-tasks.html?task=1087" class="flex items-center gap-3 p-3 rounded-lg bg-surface-container/50 hover:bg-surface-container transition-colors">
+              <div class="w-8 h-8 rounded-lg icon-gradient-primary flex items-center justify-center shrink-0">
+                <i data-lucide="scan-search" class="w-4 h-4 text-white"></i>
+              </div>
+              <div class="flex-1 min-w-0">
+                <div class="text-sm font-medium text-on-surface truncate">缺陷检测 #1087</div>
+                <div class="text-xs text-on-surface-variant mt-0.5">检测任务 · 运行中</div>
+              </div>
+              <span class="w-1.5 h-1.5 rounded-full bg-primary animate-pulse-glow shrink-0" style="color: #7C5CFF;"></span>
+            </a>
+            <!-- 收藏-模型 -->
+            <a id="fav-model" href="model-library.html?model=yolov8-defect" class="flex items-center gap-3 p-3 rounded-lg bg-surface-container/50 hover:bg-surface-container transition-colors">
+              <div class="w-8 h-8 rounded-lg icon-gradient-accent flex items-center justify-center shrink-0">
+                <i data-lucide="brain" class="w-4 h-4 text-white"></i>
+              </div>
+              <div class="flex-1 min-w-0">
+                <div class="text-sm font-medium text-on-surface truncate">YOLOv8-Defect</div>
+                <div class="text-xs text-on-surface-variant mt-0.5">模型 · 训练中</div>
+              </div>
+              <span class="w-1.5 h-1.5 rounded-full bg-accent animate-pulse-glow shrink-0" style="color: #69E7FF;"></span>
+            </a>
+            <!-- 收藏-数据集 -->
+            <a id="fav-dataset" href="data-center.html?dataset=pcb-a-2024" class="flex items-center gap-3 p-3 rounded-lg bg-surface-container/50 hover:bg-surface-container transition-colors">
+              <div class="w-8 h-8 rounded-lg icon-gradient-success flex items-center justify-center shrink-0">
+                <i data-lucide="database" class="w-4 h-4 text-white"></i>
+              </div>
+              <div class="flex-1 min-w-0">
+                <div class="text-sm font-medium text-on-surface truncate">PCB-A-2024</div>
+                <div class="text-xs text-on-surface-variant mt-0.5">数据集 · 2,340 张</div>
+              </div>
+              <span class="w-1.5 h-1.5 rounded-full bg-success shrink-0"></span>
+            </a>
+          </div>
+        </div>
+      </div>
+
+    </main>
+    <!-- @main-content:end -->
+  </div>
+
+  <script>lucide.createIcons();</script>
+
+  <script>
+    $(function () {
+
+      // 统计卡片点击 - 跳转到对应详情页
+      $('#stat-detect').on('click', function () {
+        window.location.href = 'detect-tasks.html';
+      });
+
+      $('#stat-model').on('click', function () {
+        window.location.href = 'model-library.html';
+      });
+
+      $('#stat-dataset').on('click', function () {
+        window.location.href = 'data-center.html';
+      });
+
+      $('#stat-label').on('click', function () {
+        window.location.href = 'label-management.html';
+      });
+
+      // 收藏夹管理按钮 - 后续应实现：
+      // 1. 弹出收藏夹管理弹窗
+      // 2. 展示所有已收藏资源列表，支持拖拽排序
+      // 3. 每项可点击取消收藏
+      // 4. 支持从其他页面添加新收藏
+      $('#btn-fav-manage').on('click', function () {
+        console.log('打开收藏夹管理');
+      });
+
+      // API文档按钮 - 外部链接，后续应实现：
+      // 1. 在新标签页打开API文档页面
+      // 2. 或跳转到项目内嵌的API文档模块
+      $('#btn-quick-api').on('click', function (e) {
+        e.preventDefault();
+        console.log('需要调用第三方接口或跳转外部API文档页面');
+      });
+
+    });
+  </script>
+</body>
+
+</html>

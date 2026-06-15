@@ -1,0 +1,1600 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <link href="https://lf-code-agent.coze.cn/obj/x-ai-cn/fonts/google/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/jquery/jquery-3.7.1.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/lucide/lucide-1.11.0.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/tailwindcss/tailwindcss-browser-4.2.4.min.js"></script>
+
+  <style type="text/tailwindcss">
+    @theme {
+      /* === 品牌色 === */
+      --color-primary:              #7C5CFF;
+      --color-primary-container:    #9B82FF;
+      --color-on-primary:           #ffffff;
+      /* === 背景 / 表面 === */
+      --color-background:                 #070A14;
+      --color-surface-container-lowest:   #0C1022;
+      --color-surface:                    #111528;
+      --color-surface-container:          #181D35;
+      --color-surface-container-high:     #1E2442;
+      --color-surface-container-highest:  #252C4F;
+      /* === 文字 === */
+      --color-on-surface:           #F7FAFF;
+      --color-on-surface-variant:   #9AA7C7;
+      /* === 功能色 === */
+      --color-success:  #62FAD3;
+      --color-error:    #FF6B8A;
+      --color-warning:  #FFD166;
+      /* === 边框 === */
+      --color-outline:          rgba(255,255,255,0.15);
+      --color-outline-variant:  rgba(255,255,255,0.08);
+      /* === 强调色 === */
+      --color-accent: #69E7FF;
+      /* === 圆角 === */
+      --radius-sm:   0.375rem;
+      --radius-md:   0.5rem;
+      --radius-lg:   0.75rem;
+      --radius-xl:   1rem;
+      --radius-2xl:  1.25rem;
+      --radius-full: 9999px;
+      /* === 阴影 === */
+      --shadow-card:   0 2px 12px rgba(0,0,0,0.4);
+      --shadow-float:  0 10px 30px rgba(0,0,0,0.5);
+      --shadow-dialog: 0 25px 60px rgba(0,0,0,0.6);
+      /* === 霓虹发光 === */
+      --shadow-glow-primary: 0 0 20px rgba(124,92,255,0.3);
+      --shadow-glow-accent:  0 0 20px rgba(105,231,255,0.3);
+      --shadow-glow-success: 0 0 16px rgba(98,250,211,0.25);
+      /* === 字体 === */
+      --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+    }
+  </style>
+
+  <style>
+    /* 毛玻璃效果 */
+    .glass {
+      background: rgba(255,255,255,0.06);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    .glass-strong {
+      background: rgba(255,255,255,0.1);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+    /* 霓虹发光文字 */
+    .text-glow-primary { text-shadow: 0 0 12px rgba(124,92,255,0.5); }
+    .text-glow-accent { text-shadow: 0 0 12px rgba(105,231,255,0.5); }
+    .text-glow-success { text-shadow: 0 0 12px rgba(98,250,211,0.5); }
+    /* 状态呼吸灯 */
+    @keyframes pulse-glow {
+      0%, 100% { opacity: 1; box-shadow: 0 0 6px currentColor; }
+      50% { opacity: 0.5; box-shadow: 0 0 2px currentColor; }
+    }
+    .animate-pulse-glow { animation: pulse-glow 2s ease-in-out infinite; }
+    /* 渐变按钮 */
+    .btn-gradient {
+      background: linear-gradient(135deg, #7C5CFF 0%, #69E7FF 100%);
+      color: #fff;
+      font-weight: 600;
+      transition: all 0.2s;
+    }
+    .btn-gradient:hover {
+      box-shadow: 0 0 24px rgba(124,92,255,0.4);
+      transform: translateY(-1px);
+    }
+    /* 侧边栏激活态 */
+    .nav-active {
+      background: rgba(124,92,255,0.15);
+      color: #7C5CFF;
+      border-left: 2px solid #7C5CFF;
+    }
+    /* 滚动条 */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.2); }
+    /* 标签颜色圆点发光 */
+    .dot-glow {
+      display: inline-block;
+      border-radius: 9999px;
+      box-shadow: 0 0 8px currentColor;
+    }
+    /* 标签展开详情动画 */
+    .label-detail {
+      max-height: 0;
+      overflow: hidden;
+      transition: max-height 0.3s ease;
+    }
+    .label-detail.expanded {
+      max-height: 400px;
+    }
+    /* 场景卡片hover */
+    .scene-card {
+      transition: all 0.2s;
+    }
+    .scene-card:hover {
+      box-shadow: 0 0 20px rgba(124,92,255,0.15);
+      transform: translateY(-1px);
+    }
+  </style>
+
+  <!-- 图片兜底 -->
+  <script>
+    document.addEventListener('error', function (e) {
+      const img = e.target;
+      if (img.tagName !== 'IMG' || img.dataset.fallback) return;
+      img.dataset.fallback = '1';
+      const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const cat = img.getAttribute('data-category') || '其他';
+      const alt = img.getAttribute('alt') || '';
+      const label = esc(alt.length > 8 ? alt.slice(0, 8) + '…' : alt);
+      const icons = { '人物': '👤', '自然风景': '🏞', '动物': '🐾', '建筑城市': '🏙', '运动体育': '⚽', '交通工具': '🚗', '食物': '🍽', '服饰时尚': '👗', '商业科技': '💼', '游戏娱乐': '🎮', '艺术': '🎨', '其他': '🖼' };
+      const icon = icons[cat] || '🖼';
+      const w = img.width || 400, h = img.height || 300;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="%23111528"/><text x="50%" y="45%" text-anchor="middle" font-size="${Math.min(w, h) * 0.18}" dominant-baseline="central">${icon}</text><text x="50%" y="68%" text-anchor="middle" font-size="${Math.min(w, h) * 0.07}" fill="%239AA7C7" font-family="system-ui,sans-serif" dominant-baseline="central">${label}</text></svg>`;
+      img.src = 'data:image/svg+xml,' + svg;
+    }, true);
+  </script>
+</head>
+
+<body class="bg-background text-on-surface font-sans min-h-screen">
+
+  <!-- @nav:start 导航组件 -->
+  <!-- 顶部导航栏 -->
+  <header class="sticky top-0 z-50 h-14 flex items-center justify-between px-5 glass-strong">
+    <div class="flex items-center gap-3">
+      <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-primary to-accent flex items-center justify-center">
+        <i data-lucide="brain" class="w-4 h-4 text-white"></i>
+      </div>
+      <span class="font-bold text-base text-glow-primary">SmartAI 算法工厂</span>
+    </div>
+    <div class="flex items-center gap-4">
+      <button class="relative p-2 rounded-lg hover:bg-surface-container transition-colors">
+        <i data-lucide="bell" class="w-4 h-4 text-on-surface-variant"></i>
+        <span class="absolute top-1 right-1 w-2 h-2 rounded-full bg-error"></span>
+      </button>
+      <div class="flex items-center gap-2">
+        <div class="w-7 h-7 rounded-full bg-gradient-to-br from-primary to-accent flex items-center justify-center text-xs font-bold text-white">初</div>
+        <span class="text-sm text-on-surface-variant">小初</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="flex" style="height: calc(100vh - 3.5rem)">
+    <!-- 侧边栏 -->
+    <aside class="w-56 shrink-0 bg-surface-container-lowest overflow-y-auto border-r border-outline-variant/10">
+      <div class="p-3 space-y-1">
+        <!-- 工作台 -->
+        <div class="mb-2">
+          <a href="dashboard.html" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-sm font-medium transition-colors">
+            <i data-lucide="layout-dashboard" class="w-4 h-4"></i>工作台
+          </a>
+        </div>
+        <!-- 智能预检 -->
+        <div class="mb-1">
+          <div class="px-3 py-1.5 text-xs font-semibold text-on-surface-variant/60 uppercase tracking-wider">智能预检</div>
+          <a href="upload-detect.html" class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-sm font-medium transition-colors">
+            <i data-lucide="scan-search" class="w-4 h-4"></i>上传检测
+          </a>
+          <a href="detect-tasks.html" class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-sm font-medium transition-colors">
+            <i data-lucide="list-checks" class="w-4 h-4"></i>检测任务
+          </a>
+          <a href="data-center.html" class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-sm font-medium transition-colors">
+            <i data-lucide="chart-bar" class="w-4 h-4"></i>数据中心
+          </a>
+        </div>
+        <!-- 模型训练 -->
+        <div class="mb-1">
+          <div class="px-3 py-1.5 text-xs font-semibold text-on-surface-variant/60 uppercase tracking-wider">模型训练</div>
+          <a href="training-tasks.html" class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-sm font-medium transition-colors">
+            <i data-lucide="flame" class="w-4 h-4"></i>训练任务
+          </a>
+          <a href="model-library.html" class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-sm font-medium transition-colors">
+            <i data-lucide="boxes" class="w-4 h-4"></i>模型库
+          </a>
+        </div>
+        <!-- 验证平台 -->
+        <div class="mb-1">
+          <div class="px-3 py-1.5 text-xs font-semibold text-on-surface-variant/60 uppercase tracking-wider">验证平台</div>
+          <a href="validation.html" class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-sm font-medium transition-colors">
+            <i data-lucide="shield-check" class="w-4 h-4"></i>模型验证
+          </a>
+        </div>
+        <!-- 标签系统 -->
+        <div class="mb-1">
+          <div class="px-3 py-1.5 text-xs font-semibold text-on-surface-variant/60 uppercase tracking-wider">标签系统</div>
+          <a href="label-management.html" class="flex items-center gap-3 px-3 py-2 rounded-lg nav-active text-sm font-medium" aria-current="page">
+            <i data-lucide="tags" class="w-4 h-4"></i>标签管理
+          </a>
+        </div>
+        <!-- 智能工作流 -->
+        <div class="mb-1">
+          <div class="px-3 py-1.5 text-xs font-semibold text-on-surface-variant/60 uppercase tracking-wider">智能工作流</div>
+          <a href="workflow-designer.html" class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-sm font-medium transition-colors">
+            <i data-lucide="workflow" class="w-4 h-4"></i>流程设计器
+          </a>
+          <a href="workflow-instances.html" class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-sm font-medium transition-colors">
+            <i data-lucide="play-circle" class="w-4 h-4"></i>流程实例
+          </a>
+        </div>
+      </div>
+    </aside>
+    <!-- @nav:end 导航组件 -->
+
+    <!-- @main-content:start -->
+    <main class="flex-1 min-w-0 overflow-y-auto bg-background p-6">
+
+      <!-- 页面标题 -->
+      <div class="flex items-center justify-between mb-6">
+        <div>
+          <h1 class="text-2xl font-bold text-on-surface">标签管理</h1>
+          <p class="text-sm text-on-surface-variant mt-1">管理数据标注标签与场景关联配置</p>
+        </div>
+      </div>
+
+      <!-- 顶部标签统计摘要 -->
+      <div class="grid grid-cols-4 gap-4 mb-6">
+        <!-- 统计卡片1-标签总数 -->
+        <div class="glass rounded-lg p-4 flex items-center gap-4">
+          <div class="w-10 h-10 rounded-lg bg-primary/15 flex items-center justify-center">
+            <i data-lucide="tags" class="w-5 h-5 text-primary"></i>
+          </div>
+          <div>
+            <div class="text-2xl font-bold text-on-surface">48</div>
+            <div class="text-xs text-on-surface-variant">标签总数</div>
+          </div>
+        </div>
+        <!-- 统计卡片2-场景总数 -->
+        <div class="glass rounded-lg p-4 flex items-center gap-4">
+          <div class="w-10 h-10 rounded-lg bg-accent/15 flex items-center justify-center">
+            <i data-lucide="layout-grid" class="w-5 h-5 text-accent"></i>
+          </div>
+          <div>
+            <div class="text-2xl font-bold text-on-surface">12</div>
+            <div class="text-xs text-on-surface-variant">场景总数</div>
+          </div>
+        </div>
+        <!-- 统计卡片3-最近更新 -->
+        <div class="glass rounded-lg p-4 flex items-center gap-4">
+          <div class="w-10 h-10 rounded-lg bg-success/15 flex items-center justify-center">
+            <i data-lucide="clock" class="w-5 h-5 text-success"></i>
+          </div>
+          <div>
+            <div class="text-2xl font-bold text-on-surface">2小时前</div>
+            <div class="text-xs text-on-surface-variant">最近更新</div>
+          </div>
+        </div>
+        <!-- 统计卡片4-平均标签/场景 -->
+        <div class="glass rounded-lg p-4 flex items-center gap-4">
+          <div class="w-10 h-10 rounded-lg bg-warning/15 flex items-center justify-center">
+            <i data-lucide="bar-chart-3" class="w-5 h-5 text-warning"></i>
+          </div>
+          <div>
+            <div class="text-2xl font-bold text-on-surface">4.2</div>
+            <div class="text-xs text-on-surface-variant">平均标签/场景</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 左右分栏：标签列表 + 场景管理 -->
+      <div class="flex gap-6 mb-6">
+
+        <!-- 左侧标签列表区 60% -->
+        <div class="w-[60%] shrink-0">
+          <div class="glass rounded-lg p-5">
+            <!-- 搜索框和新增按钮 -->
+            <div class="flex items-center justify-between mb-4">
+              <div class="relative flex-1 max-w-sm">
+                <i data-lucide="search" class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-on-surface-variant/50"></i>
+                <input id="label-search" type="text" placeholder="搜索标签名称或描述..."
+                  class="w-full bg-surface-container border-none rounded-md pl-9 pr-3 py-2 text-sm text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:ring-2 focus:ring-primary/30 transition-colors" />
+              </div>
+              <button id="btn-add-label" class="btn-gradient px-4 py-2 rounded-md text-sm inline-flex items-center gap-2">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i>新增标签
+              </button>
+            </div>
+
+            <!-- 标签列表 -->
+            <div id="label-list" class="space-y-1">
+
+              <!-- 列表-标签1: 车辆 -->
+              <div class="label-item" data-id="1" data-name="车辆" data-category="目标">
+                <div class="flex items-center justify-between px-3 py-3 rounded-lg hover:bg-surface-container/50 transition-colors cursor-pointer group">
+                  <div class="flex items-center gap-3 flex-1 min-w-0">
+                    <span class="dot-glow w-3 h-3 bg-[#7C5CFF] text-[#7C5CFF] shrink-0"></span>
+                    <div class="flex-1 min-w-0">
+                      <div class="flex items-center gap-2">
+                        <span class="text-sm font-semibold text-on-surface">车辆</span>
+                        <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-primary/15 text-primary">目标</span>
+                      </div>
+                      <div class="text-xs text-on-surface-variant mt-0.5 truncate">识别各类机动车辆与非机动车辆</div>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-4 shrink-0">
+                    <div class="text-right">
+                      <div class="text-sm font-medium text-on-surface">8 场景</div>
+                      <div class="text-[10px] text-on-surface-variant">2024-01-10</div>
+                    </div>
+                    <i data-lucide="chevron-down" class="w-4 h-4 text-on-surface-variant/50 transition-transform label-chevron"></i>
+                  </div>
+                </div>
+                <!-- 标签详情展开区 -->
+                <div class="label-detail">
+                  <div class="px-3 pb-3 pt-1 ml-6 border-l-2 border-primary/20">
+                    <div class="grid grid-cols-2 gap-3">
+                      <div>
+                        <label class="text-xs text-on-surface-variant mb-1 block">标签名称</label>
+                        <input class="w-full bg-surface-container border-none rounded-md px-3 py-1.5 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30" value="车辆" />
+                      </div>
+                      <div>
+                        <label class="text-xs text-on-surface-variant mb-1 block">标签颜色</label>
+                        <div class="flex items-center gap-2">
+                          <button class="w-6 h-6 rounded-full bg-[#7C5CFF] ring-2 ring-primary/50"></button>
+                          <button class="w-6 h-6 rounded-full bg-[#69E7FF]"></button>
+                          <button class="w-6 h-6 rounded-full bg-[#62FAD3]"></button>
+                          <button class="w-6 h-6 rounded-full bg-[#FF6B8A]"></button>
+                          <button class="w-6 h-6 rounded-full bg-[#FFD166]"></button>
+                          <button class="w-6 h-6 rounded-full bg-[#FF9F43]"></button>
+                        </div>
+                      </div>
+                      <div class="col-span-2">
+                        <label class="text-xs text-on-surface-variant mb-1 block">标签描述</label>
+                        <input class="w-full bg-surface-container border-none rounded-md px-3 py-1.5 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30" value="识别各类机动车辆与非机动车辆" />
+                      </div>
+                      <div class="col-span-2">
+                        <label class="text-xs text-on-surface-variant mb-1 block">父标签</label>
+                        <select class="w-full bg-surface-container border-none rounded-md px-3 py-1.5 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30">
+                          <option>无</option>
+                          <option>目标对象</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div class="flex justify-end gap-2 mt-3">
+                      <button class="btn-cancel-edit bg-surface-container text-on-surface px-3 py-1.5 rounded-md text-xs font-medium hover:bg-surface-container-high transition-colors">取消</button>
+                      <button class="btn-save-edit bg-primary text-on-primary px-3 py-1.5 rounded-md text-xs font-medium hover:opacity-90 transition-colors">保存</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 列表-标签2: 人员 -->
+              <div class="label-item" data-id="2" data-name="人员" data-category="目标">
+                <div class="flex items-center justify-between px-3 py-3 rounded-lg hover:bg-surface-container/50 transition-colors cursor-pointer group">
+                  <div class="flex items-center gap-3 flex-1 min-w-0">
+                    <span class="dot-glow w-3 h-3 bg-[#69E7FF] text-[#69E7FF] shrink-0"></span>
+                    <div class="flex-1 min-w-0">
+                      <div class="flex items-center gap-2">
+                        <span class="text-sm font-semibold text-on-surface">人员</span>
+                        <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-primary/15 text-primary">目标</span>
+                      </div>
+                      <div class="text-xs text-on-surface-variant mt-0.5 truncate">识别画面中的行人、工作人员等</div>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-4 shrink-0">
+                    <div class="text-right">
+                      <div class="text-sm font-medium text-on-surface">6 场景</div>
+                      <div class="text-[10px] text-on-surface-variant">2024-01-08</div>
+                    </div>
+                    <i data-lucide="chevron-down" class="w-4 h-4 text-on-surface-variant/50 transition-transform label-chevron"></i>
+                  </div>
+                </div>
+                <div class="label-detail">
+                  <div class="px-3 pb-3 pt-1 ml-6 border-l-2 border-accent/20">
+                    <div class="grid grid-cols-2 gap-3">
+                      <div>
+                        <label class="text-xs text-on-surface-variant mb-1 block">标签名称</label>
+                        <input class="w-full bg-surface-container border-none rounded-md px-3 py-1.5 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30" value="人员" />
+                      </div>
+                      <div>
+                        <label class="text-xs text-on-surface-variant mb-1 block">标签颜色</label>
+                        <div class="flex items-center gap-2">
+                          <button class="w-6 h-6 rounded-full bg-[#7C5CFF]"></button>
+                          <button class="w-6 h-6 rounded-full bg-[#69E7FF] ring-2 ring-accent/50"></button>
+                          <button class="w-6 h-6 rounded-full bg-[#62FAD3]"></button>
+                          <button class="w-6 h-6 rounded-full bg-[#FF6B8A]"></button>
+                          <button class="w-6 h-6 rounded-full bg-[#FFD166]"></button>
+                          <button class="w-6 h-6 rounded-full bg-[#FF9F43]"></button>
+                        </div>
+                      </div>
+                      <div class="col-span-2">
+                        <label class="text-xs text-on-surface-variant mb-1 block">标签描述</label>
+                        <input class="w-full bg-surface-container border-none rounded-md px-3 py-1.5 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30" value="识别画面中的行人、工作人员等" />
+                      </div>
+                      <div class="col-span-2">
+                        <label class="text-xs text-on-surface-variant mb-1 block">父标签</label>
+                        <select class="w-full bg-surface-container border-none rounded-md px-3 py-1.5 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30">
+                          <option>无</option>
+                          <option>目标对象</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div class="flex justify-end gap-2 mt-3">
+                      <button class="btn-cancel-edit bg-surface-container text-on-surface px-3 py-1.5 rounded-md text-xs font-medium hover:bg-surface-container-high transition-colors">取消</button>
+                      <button class="btn-save-edit bg-primary text-on-primary px-3 py-1.5 rounded-md text-xs font-medium hover:opacity-90 transition-colors">保存</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 列表-标签3: 火焰 -->
+              <div class="label-item" data-id="3" data-name="火焰" data-category="目标">
+                <div class="flex items-center justify-between px-3 py-3 rounded-lg hover:bg-surface-container/50 transition-colors cursor-pointer group">
+                  <div class="flex items-center gap-3 flex-1 min-w-0">
+                    <span class="dot-glow w-3 h-3 bg-[#FF6B8A] text-[#FF6B8A] shrink-0"></span>
+                    <div class="flex-1 min-w-0">
+                      <div class="flex items-center gap-2">
+                        <span class="text-sm font-semibold text-on-surface">火焰</span>
+                        <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-primary/15 text-primary">目标</span>
+                      </div>
+                      <div class="text-xs text-on-surface-variant mt-0.5 truncate">检测明火火焰区域</div>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-4 shrink-0">
+                    <div class="text-right">
+                      <div class="text-sm font-medium text-on-surface">4 场景</div>
+                      <div class="text-[10px] text-on-surface-variant">2024-01-05</div>
+                    </div>
+                    <i data-lucide="chevron-down" class="w-4 h-4 text-on-surface-variant/50 transition-transform label-chevron"></i>
+                  </div>
+                </div>
+                <div class="label-detail">
+                  <div class="px-3 pb-3 pt-1 ml-6 border-l-2 border-error/20">
+                    <div class="grid grid-cols-2 gap-3">
+                      <div>
+                        <label class="text-xs text-on-surface-variant mb-1 block">标签名称</label>
+                        <input class="w-full bg-surface-container border-none rounded-md px-3 py-1.5 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30" value="火焰" />
+                      </div>
+                      <div>
+                        <label class="text-xs text-on-surface-variant mb-1 block">标签颜色</label>
+                        <div class="flex items-center gap-2">
+                          <button class="w-6 h-6 rounded-full bg-[#7C5CFF]"></button>
+                          <button class="w-6 h-6 rounded-full bg-[#69E7FF]"></button>
+                          <button class="w-6 h-6 rounded-full bg-[#62FAD3]"></button>
+                          <button class="w-6 h-6 rounded-full bg-[#FF6B8A] ring-2 ring-error/50"></button>
+                          <button class="w-6 h-6 rounded-full bg-[#FFD166]"></button>
+                          <button class="w-6 h-6 rounded-full bg-[#FF9F43]"></button>
+                        </div>
+                      </div>
+                      <div class="col-span-2">
+                        <label class="text-xs text-on-surface-variant mb-1 block">标签描述</label>
+                        <input class="w-full bg-surface-container border-none rounded-md px-3 py-1.5 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30" value="检测明火火焰区域" />
+                      </div>
+                      <div class="col-span-2">
+                        <label class="text-xs text-on-surface-variant mb-1 block">父标签</label>
+                        <select class="w-full bg-surface-container border-none rounded-md px-3 py-1.5 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30">
+                          <option>无</option>
+                          <option>目标对象</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div class="flex justify-end gap-2 mt-3">
+                      <button class="btn-cancel-edit bg-surface-container text-on-surface px-3 py-1.5 rounded-md text-xs font-medium hover:bg-surface-container-high transition-colors">取消</button>
+                      <button class="btn-save-edit bg-primary text-on-primary px-3 py-1.5 rounded-md text-xs font-medium hover:opacity-90 transition-colors">保存</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 列表-标签4: 烟雾 -->
+              <div class="label-item" data-id="4" data-name="烟雾" data-category="目标">
+                <div class="flex items-center justify-between px-3 py-3 rounded-lg hover:bg-surface-container/50 transition-colors cursor-pointer group">
+                  <div class="flex items-center gap-3 flex-1 min-w-0">
+                    <span class="dot-glow w-3 h-3 bg-[#9AA7C7] text-[#9AA7C7] shrink-0"></span>
+                    <div class="flex-1 min-w-0">
+                      <div class="flex items-center gap-2">
+                        <span class="text-sm font-semibold text-on-surface">烟雾</span>
+                        <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-primary/15 text-primary">目标</span>
+                      </div>
+                      <div class="text-xs text-on-surface-variant mt-0.5 truncate">检测烟雾扩散区域</div>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-4 shrink-0">
+                    <div class="text-right">
+                      <div class="text-sm font-medium text-on-surface">3 场景</div>
+                      <div class="text-[10px] text-on-surface-variant">2024-01-03</div>
+                    </div>
+                    <i data-lucide="chevron-down" class="w-4 h-4 text-on-surface-variant/50 transition-transform label-chevron"></i>
+                  </div>
+                </div>
+                <div class="label-detail">
+                  <div class="px-3 pb-3 pt-1 ml-6 border-l-2 border-on-surface-variant/20">
+                    <div class="grid grid-cols-2 gap-3">
+                      <div>
+                        <label class="text-xs text-on-surface-variant mb-1 block">标签名称</label>
+                        <input class="w-full bg-surface-container border-none rounded-md px-3 py-1.5 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30" value="烟雾" />
+                      </div>
+                      <div>
+                        <label class="text-xs text-on-surface-variant mb-1 block">标签颜色</label>
+                        <div class="flex items-center gap-2">
+                          <button class="w-6 h-6 rounded-full bg-[#7C5CFF]"></button>
+                          <button class="w-6 h-6 rounded-full bg-[#69E7FF]"></button>
+                          <button class="w-6 h-6 rounded-full bg-[#62FAD3]"></button>
+                          <button class="w-6 h-6 rounded-full bg-[#FF6B8A]"></button>
+                          <button class="w-6 h-6 rounded-full bg-[#9AA7C7] ring-2 ring-on-surface-variant/50"></button>
+                          <button class="w-6 h-6 rounded-full bg-[#FF9F43]"></button>
+                        </div>
+                      </div>
+                      <div class="col-span-2">
+                        <label class="text-xs text-on-surface-variant mb-1 block">标签描述</label>
+                        <input class="w-full bg-surface-container border-none rounded-md px-3 py-1.5 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30" value="检测烟雾扩散区域" />
+                      </div>
+                      <div class="col-span-2">
+                        <label class="text-xs text-on-surface-variant mb-1 block">父标签</label>
+                        <select class="w-full bg-surface-container border-none rounded-md px-3 py-1.5 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30">
+                          <option>无</option>
+                          <option>目标对象</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div class="flex justify-end gap-2 mt-3">
+                      <button class="btn-cancel-edit bg-surface-container text-on-surface px-3 py-1.5 rounded-md text-xs font-medium hover:bg-surface-container-high transition-colors">取消</button>
+                      <button class="btn-save-edit bg-primary text-on-primary px-3 py-1.5 rounded-md text-xs font-medium hover:opacity-90 transition-colors">保存</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 列表-标签5: 垂钓行为 -->
+              <div class="label-item" data-id="5" data-name="垂钓行为" data-category="行为">
+                <div class="flex items-center justify-between px-3 py-3 rounded-lg hover:bg-surface-container/50 transition-colors cursor-pointer group">
+                  <div class="flex items-center gap-3 flex-1 min-w-0">
+                    <span class="dot-glow w-3 h-3 bg-[#62FAD3] text-[#62FAD3] shrink-0"></span>
+                    <div class="flex-1 min-w-0">
+                      <div class="flex items-center gap-2">
+                        <span class="text-sm font-semibold text-on-surface">垂钓行为</span>
+                        <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-success/15 text-success">行为</span>
+                      </div>
+                      <div class="text-xs text-on-surface-variant mt-0.5 truncate">检测河道两岸违规垂钓行为</div>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-4 shrink-0">
+                    <div class="text-right">
+                      <div class="text-sm font-medium text-on-surface">2 场景</div>
+                      <div class="text-[10px] text-on-surface-variant">2024-01-02</div>
+                    </div>
+                    <i data-lucide="chevron-down" class="w-4 h-4 text-on-surface-variant/50 transition-transform label-chevron"></i>
+                  </div>
+                </div>
+                <div class="label-detail">
+                  <div class="px-3 pb-3 pt-1 ml-6 border-l-2 border-success/20">
+                    <div class="grid grid-cols-2 gap-3">
+                      <div>
+                        <label class="text-xs text-on-surface-variant mb-1 block">标签名称</label>
+                        <input class="w-full bg-surface-container border-none rounded-md px-3 py-1.5 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30" value="垂钓行为" />
+                      </div>
+                      <div>
+                        <label class="text-xs text-on-surface-variant mb-1 block">标签颜色</label>
+                        <div class="flex items-center gap-2">
+                          <button class="w-6 h-6 rounded-full bg-[#7C5CFF]"></button>
+                          <button class="w-6 h-6 rounded-full bg-[#69E7FF]"></button>
+                          <button class="w-6 h-6 rounded-full bg-[#62FAD3] ring-2 ring-success/50"></button>
+                          <button class="w-6 h-6 rounded-full bg-[#FF6B8A]"></button>
+                          <button class="w-6 h-6 rounded-full bg-[#FFD166]"></button>
+                          <button class="w-6 h-6 rounded-full bg-[#FF9F43]"></button>
+                        </div>
+                      </div>
+                      <div class="col-span-2">
+                        <label class="text-xs text-on-surface-variant mb-1 block">标签描述</label>
+                        <input class="w-full bg-surface-container border-none rounded-md px-3 py-1.5 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30" value="检测河道两岸违规垂钓行为" />
+                      </div>
+                      <div class="col-span-2">
+                        <label class="text-xs text-on-surface-variant mb-1 block">父标签</label>
+                        <select class="w-full bg-surface-container border-none rounded-md px-3 py-1.5 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30">
+                          <option>无</option>
+                          <option>行为动作</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div class="flex justify-end gap-2 mt-3">
+                      <button class="btn-cancel-edit bg-surface-container text-on-surface px-3 py-1.5 rounded-md text-xs font-medium hover:bg-surface-container-high transition-colors">取消</button>
+                      <button class="btn-save-edit bg-primary text-on-primary px-3 py-1.5 rounded-md text-xs font-medium hover:opacity-90 transition-colors">保存</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 列表-标签6: 倒伏 -->
+              <div class="label-item" data-id="6" data-name="倒伏" data-category="状态">
+                <div class="flex items-center justify-between px-3 py-3 rounded-lg hover:bg-surface-container/50 transition-colors cursor-pointer group">
+                  <div class="flex items-center gap-3 flex-1 min-w-0">
+                    <span class="dot-glow w-3 h-3 bg-[#FFD166] text-[#FFD166] shrink-0"></span>
+                    <div class="flex-1 min-w-0">
+                      <div class="flex items-center gap-2">
+                        <span class="text-sm font-semibold text-on-surface">倒伏</span>
+                        <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-warning/15 text-warning">状态</span>
+                      </div>
+                      <div class="text-xs text-on-surface-variant mt-0.5 truncate">检测农作物倒伏状态</div>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-4 shrink-0">
+                    <div class="text-right">
+                      <div class="text-sm font-medium text-on-surface">1 场景</div>
+                      <div class="text-[10px] text-on-surface-variant">2023-12-28</div>
+                    </div>
+                    <i data-lucide="chevron-down" class="w-4 h-4 text-on-surface-variant/50 transition-transform label-chevron"></i>
+                  </div>
+                </div>
+                <div class="label-detail">
+                  <div class="px-3 pb-3 pt-1 ml-6 border-l-2 border-warning/20">
+                    <div class="grid grid-cols-2 gap-3">
+                      <div>
+                        <label class="text-xs text-on-surface-variant mb-1 block">标签名称</label>
+                        <input class="w-full bg-surface-container border-none rounded-md px-3 py-1.5 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30" value="倒伏" />
+                      </div>
+                      <div>
+                        <label class="text-xs text-on-surface-variant mb-1 block">标签颜色</label>
+                        <div class="flex items-center gap-2">
+                          <button class="w-6 h-6 rounded-full bg-[#7C5CFF]"></button>
+                          <button class="w-6 h-6 rounded-full bg-[#69E7FF]"></button>
+                          <button class="w-6 h-6 rounded-full bg-[#62FAD3]"></button>
+                          <button class="w-6 h-6 rounded-full bg-[#FF6B8A]"></button>
+                          <button class="w-6 h-6 rounded-full bg-[#FFD166] ring-2 ring-warning/50"></button>
+                          <button class="w-6 h-6 rounded-full bg-[#FF9F43]"></button>
+                        </div>
+                      </div>
+                      <div class="col-span-2">
+                        <label class="text-xs text-on-surface-variant mb-1 block">标签描述</label>
+                        <input class="w-full bg-surface-container border-none rounded-md px-3 py-1.5 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30" value="检测农作物倒伏状态" />
+                      </div>
+                      <div class="col-span-2">
+                        <label class="text-xs text-on-surface-variant mb-1 block">父标签</label>
+                        <select class="w-full bg-surface-container border-none rounded-md px-3 py-1.5 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30">
+                          <option>无</option>
+                          <option>状态属性</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div class="flex justify-end gap-2 mt-3">
+                      <button class="btn-cancel-edit bg-surface-container text-on-surface px-3 py-1.5 rounded-md text-xs font-medium hover:bg-surface-container-high transition-colors">取消</button>
+                      <button class="btn-save-edit bg-primary text-on-primary px-3 py-1.5 rounded-md text-xs font-medium hover:opacity-90 transition-colors">保存</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 列表-标签7: 病虫害 -->
+              <div class="label-item" data-id="7" data-name="病虫害" data-category="状态">
+                <div class="flex items-center justify-between px-3 py-3 rounded-lg hover:bg-surface-container/50 transition-colors cursor-pointer group">
+                  <div class="flex items-center gap-3 flex-1 min-w-0">
+                    <span class="dot-glow w-3 h-3 bg-[#FF9F43] text-[#FF9F43] shrink-0"></span>
+                    <div class="flex-1 min-w-0">
+                      <div class="flex items-center gap-2">
+                        <span class="text-sm font-semibold text-on-surface">病虫害</span>
+                        <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-warning/15 text-warning">状态</span>
+                      </div>
+                      <div class="text-xs text-on-surface-variant mt-0.5 truncate">检测农作物病虫害感染状态</div>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-4 shrink-0">
+                    <div class="text-right">
+                      <div class="text-sm font-medium text-on-surface">1 场景</div>
+                      <div class="text-[10px] text-on-surface-variant">2023-12-25</div>
+                    </div>
+                    <i data-lucide="chevron-down" class="w-4 h-4 text-on-surface-variant/50 transition-transform label-chevron"></i>
+                  </div>
+                </div>
+                <div class="label-detail">
+                  <div class="px-3 pb-3 pt-1 ml-6 border-l-2 border-[#FF9F43]/20">
+                    <div class="grid grid-cols-2 gap-3">
+                      <div>
+                        <label class="text-xs text-on-surface-variant mb-1 block">标签名称</label>
+                        <input class="w-full bg-surface-container border-none rounded-md px-3 py-1.5 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30" value="病虫害" />
+                      </div>
+                      <div>
+                        <label class="text-xs text-on-surface-variant mb-1 block">标签颜色</label>
+                        <div class="flex items-center gap-2">
+                          <button class="w-6 h-6 rounded-full bg-[#7C5CFF]"></button>
+                          <button class="w-6 h-6 rounded-full bg-[#69E7FF]"></button>
+                          <button class="w-6 h-6 rounded-full bg-[#62FAD3]"></button>
+                          <button class="w-6 h-6 rounded-full bg-[#FF6B8A]"></button>
+                          <button class="w-6 h-6 rounded-full bg-[#FFD166]"></button>
+                          <button class="w-6 h-6 rounded-full bg-[#FF9F43] ring-2 ring-[#FF9F43]/50"></button>
+                        </div>
+                      </div>
+                      <div class="col-span-2">
+                        <label class="text-xs text-on-surface-variant mb-1 block">标签描述</label>
+                        <input class="w-full bg-surface-container border-none rounded-md px-3 py-1.5 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30" value="检测农作物病虫害感染状态" />
+                      </div>
+                      <div class="col-span-2">
+                        <label class="text-xs text-on-surface-variant mb-1 block">父标签</label>
+                        <select class="w-full bg-surface-container border-none rounded-md px-3 py-1.5 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30">
+                          <option>无</option>
+                          <option>状态属性</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div class="flex justify-end gap-2 mt-3">
+                      <button class="btn-cancel-edit bg-surface-container text-on-surface px-3 py-1.5 rounded-md text-xs font-medium hover:bg-surface-container-high transition-colors">取消</button>
+                      <button class="btn-save-edit bg-primary text-on-primary px-3 py-1.5 rounded-md text-xs font-medium hover:opacity-90 transition-colors">保存</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 列表-标签8: 安全帽 -->
+              <div class="label-item" data-id="8" data-name="安全帽" data-category="目标">
+                <div class="flex items-center justify-between px-3 py-3 rounded-lg hover:bg-surface-container/50 transition-colors cursor-pointer group">
+                  <div class="flex items-center gap-3 flex-1 min-w-0">
+                    <span class="dot-glow w-3 h-3 bg-[#FFD166] text-[#FFD166] shrink-0"></span>
+                    <div class="flex-1 min-w-0">
+                      <div class="flex items-center gap-2">
+                        <span class="text-sm font-semibold text-on-surface">安全帽</span>
+                        <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-primary/15 text-primary">目标</span>
+                      </div>
+                      <div class="text-xs text-on-surface-variant mt-0.5 truncate">检测人员是否佩戴安全帽</div>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-4 shrink-0">
+                    <div class="text-right">
+                      <div class="text-sm font-medium text-on-surface">3 场景</div>
+                      <div class="text-[10px] text-on-surface-variant">2023-12-20</div>
+                    </div>
+                    <i data-lucide="chevron-down" class="w-4 h-4 text-on-surface-variant/50 transition-transform label-chevron"></i>
+                  </div>
+                </div>
+                <div class="label-detail">
+                  <div class="px-3 pb-3 pt-1 ml-6 border-l-2 border-warning/20">
+                    <div class="grid grid-cols-2 gap-3">
+                      <div>
+                        <label class="text-xs text-on-surface-variant mb-1 block">标签名称</label>
+                        <input class="w-full bg-surface-container border-none rounded-md px-3 py-1.5 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30" value="安全帽" />
+                      </div>
+                      <div>
+                        <label class="text-xs text-on-surface-variant mb-1 block">标签颜色</label>
+                        <div class="flex items-center gap-2">
+                          <button class="w-6 h-6 rounded-full bg-[#7C5CFF]"></button>
+                          <button class="w-6 h-6 rounded-full bg-[#69E7FF]"></button>
+                          <button class="w-6 h-6 rounded-full bg-[#62FAD3]"></button>
+                          <button class="w-6 h-6 rounded-full bg-[#FF6B8A]"></button>
+                          <button class="w-6 h-6 rounded-full bg-[#FFD166] ring-2 ring-warning/50"></button>
+                          <button class="w-6 h-6 rounded-full bg-[#FF9F43]"></button>
+                        </div>
+                      </div>
+                      <div class="col-span-2">
+                        <label class="text-xs text-on-surface-variant mb-1 block">标签描述</label>
+                        <input class="w-full bg-surface-container border-none rounded-md px-3 py-1.5 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30" value="检测人员是否佩戴安全帽" />
+                      </div>
+                      <div class="col-span-2">
+                        <label class="text-xs text-on-surface-variant mb-1 block">父标签</label>
+                        <select class="w-full bg-surface-container border-none rounded-md px-3 py-1.5 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30">
+                          <option>无</option>
+                          <option>目标对象</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div class="flex justify-end gap-2 mt-3">
+                      <button class="btn-cancel-edit bg-surface-container text-on-surface px-3 py-1.5 rounded-md text-xs font-medium hover:bg-surface-container-high transition-colors">取消</button>
+                      <button class="btn-save-edit bg-primary text-on-primary px-3 py-1.5 rounded-md text-xs font-medium hover:opacity-90 transition-colors">保存</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 列表-标签9: 车牌 -->
+              <div class="label-item" data-id="9" data-name="车牌" data-category="目标">
+                <div class="flex items-center justify-between px-3 py-3 rounded-lg hover:bg-surface-container/50 transition-colors cursor-pointer group">
+                  <div class="flex items-center gap-3 flex-1 min-w-0">
+                    <span class="dot-glow w-3 h-3 bg-[#69E7FF] text-[#69E7FF] shrink-0"></span>
+                    <div class="flex-1 min-w-0">
+                      <div class="flex items-center gap-2">
+                        <span class="text-sm font-semibold text-on-surface">车牌</span>
+                        <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-primary/15 text-primary">目标</span>
+                      </div>
+                      <div class="text-xs text-on-surface-variant mt-0.5 truncate">识别机动车牌照信息</div>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-4 shrink-0">
+                    <div class="text-right">
+                      <div class="text-sm font-medium text-on-surface">2 场景</div>
+                      <div class="text-[10px] text-on-surface-variant">2023-12-18</div>
+                    </div>
+                    <i data-lucide="chevron-down" class="w-4 h-4 text-on-surface-variant/50 transition-transform label-chevron"></i>
+                  </div>
+                </div>
+                <div class="label-detail">
+                  <div class="px-3 pb-3 pt-1 ml-6 border-l-2 border-accent/20">
+                    <div class="grid grid-cols-2 gap-3">
+                      <div>
+                        <label class="text-xs text-on-surface-variant mb-1 block">标签名称</label>
+                        <input class="w-full bg-surface-container border-none rounded-md px-3 py-1.5 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30" value="车牌" />
+                      </div>
+                      <div>
+                        <label class="text-xs text-on-surface-variant mb-1 block">标签颜色</label>
+                        <div class="flex items-center gap-2">
+                          <button class="w-6 h-6 rounded-full bg-[#7C5CFF]"></button>
+                          <button class="w-6 h-6 rounded-full bg-[#69E7FF] ring-2 ring-accent/50"></button>
+                          <button class="w-6 h-6 rounded-full bg-[#62FAD3]"></button>
+                          <button class="w-6 h-6 rounded-full bg-[#FF6B8A]"></button>
+                          <button class="w-6 h-6 rounded-full bg-[#FFD166]"></button>
+                          <button class="w-6 h-6 rounded-full bg-[#FF9F43]"></button>
+                        </div>
+                      </div>
+                      <div class="col-span-2">
+                        <label class="text-xs text-on-surface-variant mb-1 block">标签描述</label>
+                        <input class="w-full bg-surface-container border-none rounded-md px-3 py-1.5 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30" value="识别机动车牌照信息" />
+                      </div>
+                      <div class="col-span-2">
+                        <label class="text-xs text-on-surface-variant mb-1 block">父标签</label>
+                        <select class="w-full bg-surface-container border-none rounded-md px-3 py-1.5 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30">
+                          <option>无</option>
+                          <option>目标对象</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div class="flex justify-end gap-2 mt-3">
+                      <button class="btn-cancel-edit bg-surface-container text-on-surface px-3 py-1.5 rounded-md text-xs font-medium hover:bg-surface-container-high transition-colors">取消</button>
+                      <button class="btn-save-edit bg-primary text-on-primary px-3 py-1.5 rounded-md text-xs font-medium hover:opacity-90 transition-colors">保存</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 列表-标签10: 无人机 -->
+              <div class="label-item" data-id="10" data-name="无人机" data-category="目标">
+                <div class="flex items-center justify-between px-3 py-3 rounded-lg hover:bg-surface-container/50 transition-colors cursor-pointer group">
+                  <div class="flex items-center gap-3 flex-1 min-w-0">
+                    <span class="dot-glow w-3 h-3 bg-[#9B82FF] text-[#9B82FF] shrink-0"></span>
+                    <div class="flex-1 min-w-0">
+                      <div class="flex items-center gap-2">
+                        <span class="text-sm font-semibold text-on-surface">无人机</span>
+                        <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-primary/15 text-primary">目标</span>
+                      </div>
+                      <div class="text-xs text-on-surface-variant mt-0.5 truncate">检测空中无人机飞行器</div>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-4 shrink-0">
+                    <div class="text-right">
+                      <div class="text-sm font-medium text-on-surface">1 场景</div>
+                      <div class="text-[10px] text-on-surface-variant">2023-12-15</div>
+                    </div>
+                    <i data-lucide="chevron-down" class="w-4 h-4 text-on-surface-variant/50 transition-transform label-chevron"></i>
+                  </div>
+                </div>
+                <div class="label-detail">
+                  <div class="px-3 pb-3 pt-1 ml-6 border-l-2 border-primary-container/20">
+                    <div class="grid grid-cols-2 gap-3">
+                      <div>
+                        <label class="text-xs text-on-surface-variant mb-1 block">标签名称</label>
+                        <input class="w-full bg-surface-container border-none rounded-md px-3 py-1.5 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30" value="无人机" />
+                      </div>
+                      <div>
+                        <label class="text-xs text-on-surface-variant mb-1 block">标签颜色</label>
+                        <div class="flex items-center gap-2">
+                          <button class="w-6 h-6 rounded-full bg-[#7C5CFF]"></button>
+                          <button class="w-6 h-6 rounded-full bg-[#69E7FF]"></button>
+                          <button class="w-6 h-6 rounded-full bg-[#62FAD3]"></button>
+                          <button class="w-6 h-6 rounded-full bg-[#FF6B8A]"></button>
+                          <button class="w-6 h-6 rounded-full bg-[#9B82FF] ring-2 ring-primary-container/50"></button>
+                          <button class="w-6 h-6 rounded-full bg-[#FF9F43]"></button>
+                        </div>
+                      </div>
+                      <div class="col-span-2">
+                        <label class="text-xs text-on-surface-variant mb-1 block">标签描述</label>
+                        <input class="w-full bg-surface-container border-none rounded-md px-3 py-1.5 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30" value="检测空中无人机飞行器" />
+                      </div>
+                      <div class="col-span-2">
+                        <label class="text-xs text-on-surface-variant mb-1 block">父标签</label>
+                        <select class="w-full bg-surface-container border-none rounded-md px-3 py-1.5 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30">
+                          <option>无</option>
+                          <option>目标对象</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div class="flex justify-end gap-2 mt-3">
+                      <button class="btn-cancel-edit bg-surface-container text-on-surface px-3 py-1.5 rounded-md text-xs font-medium hover:bg-surface-container-high transition-colors">取消</button>
+                      <button class="btn-save-edit bg-primary text-on-primary px-3 py-1.5 rounded-md text-xs font-medium hover:opacity-90 transition-colors">保存</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 列表-标签11: 施工 -->
+              <div class="label-item" data-id="11" data-name="施工" data-category="行为">
+                <div class="flex items-center justify-between px-3 py-3 rounded-lg hover:bg-surface-container/50 transition-colors cursor-pointer group">
+                  <div class="flex items-center gap-3 flex-1 min-w-0">
+                    <span class="dot-glow w-3 h-3 bg-[#62FAD3] text-[#62FAD3] shrink-0"></span>
+                    <div class="flex-1 min-w-0">
+                      <div class="flex items-center gap-2">
+                        <span class="text-sm font-semibold text-on-surface">施工</span>
+                        <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-success/15 text-success">行为</span>
+                      </div>
+                      <div class="text-xs text-on-surface-variant mt-0.5 truncate">检测施工现场作业行为</div>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-4 shrink-0">
+                    <div class="text-right">
+                      <div class="text-sm font-medium text-on-surface">2 场景</div>
+                      <div class="text-[10px] text-on-surface-variant">2023-12-12</div>
+                    </div>
+                    <i data-lucide="chevron-down" class="w-4 h-4 text-on-surface-variant/50 transition-transform label-chevron"></i>
+                  </div>
+                </div>
+                <div class="label-detail">
+                  <div class="px-3 pb-3 pt-1 ml-6 border-l-2 border-success/20">
+                    <div class="grid grid-cols-2 gap-3">
+                      <div>
+                        <label class="text-xs text-on-surface-variant mb-1 block">标签名称</label>
+                        <input class="w-full bg-surface-container border-none rounded-md px-3 py-1.5 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30" value="施工" />
+                      </div>
+                      <div>
+                        <label class="text-xs text-on-surface-variant mb-1 block">标签颜色</label>
+                        <div class="flex items-center gap-2">
+                          <button class="w-6 h-6 rounded-full bg-[#7C5CFF]"></button>
+                          <button class="w-6 h-6 rounded-full bg-[#69E7FF]"></button>
+                          <button class="w-6 h-6 rounded-full bg-[#62FAD3] ring-2 ring-success/50"></button>
+                          <button class="w-6 h-6 rounded-full bg-[#FF6B8A]"></button>
+                          <button class="w-6 h-6 rounded-full bg-[#FFD166]"></button>
+                          <button class="w-6 h-6 rounded-full bg-[#FF9F43]"></button>
+                        </div>
+                      </div>
+                      <div class="col-span-2">
+                        <label class="text-xs text-on-surface-variant mb-1 block">标签描述</label>
+                        <input class="w-full bg-surface-container border-none rounded-md px-3 py-1.5 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30" value="检测施工现场作业行为" />
+                      </div>
+                      <div class="col-span-2">
+                        <label class="text-xs text-on-surface-variant mb-1 block">父标签</label>
+                        <select class="w-full bg-surface-container border-none rounded-md px-3 py-1.5 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30">
+                          <option>无</option>
+                          <option>行为动作</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div class="flex justify-end gap-2 mt-3">
+                      <button class="btn-cancel-edit bg-surface-container text-on-surface px-3 py-1.5 rounded-md text-xs font-medium hover:bg-surface-container-high transition-colors">取消</button>
+                      <button class="btn-save-edit bg-primary text-on-primary px-3 py-1.5 rounded-md text-xs font-medium hover:opacity-90 transition-colors">保存</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 列表-标签12: 入侵 -->
+              <div class="label-item" data-id="12" data-name="入侵" data-category="行为">
+                <div class="flex items-center justify-between px-3 py-3 rounded-lg hover:bg-surface-container/50 transition-colors cursor-pointer group">
+                  <div class="flex items-center gap-3 flex-1 min-w-0">
+                    <span class="dot-glow w-3 h-3 bg-[#FF6B8A] text-[#FF6B8A] shrink-0"></span>
+                    <div class="flex-1 min-w-0">
+                      <div class="flex items-center gap-2">
+                        <span class="text-sm font-semibold text-on-surface">入侵</span>
+                        <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-success/15 text-success">行为</span>
+                      </div>
+                      <div class="text-xs text-on-surface-variant mt-0.5 truncate">检测非法入侵禁入区域行为</div>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-4 shrink-0">
+                    <div class="text-right">
+                      <div class="text-sm font-medium text-on-surface">2 场景</div>
+                      <div class="text-[10px] text-on-surface-variant">2023-12-10</div>
+                    </div>
+                    <i data-lucide="chevron-down" class="w-4 h-4 text-on-surface-variant/50 transition-transform label-chevron"></i>
+                  </div>
+                </div>
+                <div class="label-detail">
+                  <div class="px-3 pb-3 pt-1 ml-6 border-l-2 border-error/20">
+                    <div class="grid grid-cols-2 gap-3">
+                      <div>
+                        <label class="text-xs text-on-surface-variant mb-1 block">标签名称</label>
+                        <input class="w-full bg-surface-container border-none rounded-md px-3 py-1.5 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30" value="入侵" />
+                      </div>
+                      <div>
+                        <label class="text-xs text-on-surface-variant mb-1 block">标签颜色</label>
+                        <div class="flex items-center gap-2">
+                          <button class="w-6 h-6 rounded-full bg-[#7C5CFF]"></button>
+                          <button class="w-6 h-6 rounded-full bg-[#69E7FF]"></button>
+                          <button class="w-6 h-6 rounded-full bg-[#62FAD3]"></button>
+                          <button class="w-6 h-6 rounded-full bg-[#FF6B8A] ring-2 ring-error/50"></button>
+                          <button class="w-6 h-6 rounded-full bg-[#FFD166]"></button>
+                          <button class="w-6 h-6 rounded-full bg-[#FF9F43]"></button>
+                        </div>
+                      </div>
+                      <div class="col-span-2">
+                        <label class="text-xs text-on-surface-variant mb-1 block">标签描述</label>
+                        <input class="w-full bg-surface-container border-none rounded-md px-3 py-1.5 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30" value="检测非法入侵禁入区域行为" />
+                      </div>
+                      <div class="col-span-2">
+                        <label class="text-xs text-on-surface-variant mb-1 block">父标签</label>
+                        <select class="w-full bg-surface-container border-none rounded-md px-3 py-1.5 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30">
+                          <option>无</option>
+                          <option>行为动作</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div class="flex justify-end gap-2 mt-3">
+                      <button class="btn-cancel-edit bg-surface-container text-on-surface px-3 py-1.5 rounded-md text-xs font-medium hover:bg-surface-container-high transition-colors">取消</button>
+                      <button class="btn-save-edit bg-primary text-on-primary px-3 py-1.5 rounded-md text-xs font-medium hover:opacity-90 transition-colors">保存</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+            </div>
+          </div>
+        </div>
+
+        <!-- 右侧场景管理区 40% -->
+        <div class="flex-1 min-w-0">
+          <div class="glass rounded-lg p-5">
+            <!-- 场景标题和新增按钮 -->
+            <div class="flex items-center justify-between mb-4">
+              <h2 class="text-base font-semibold text-on-surface">场景管理</h2>
+              <button id="btn-add-scene" class="bg-primary/15 text-primary px-3 py-1.5 rounded-md text-xs font-medium hover:bg-primary/25 transition-colors inline-flex items-center gap-1.5">
+                <i data-lucide="plus" class="w-3 h-3"></i>新增场景
+              </button>
+            </div>
+
+            <!-- 场景列表 -->
+            <div id="scene-list" class="space-y-3">
+
+              <!-- 场景卡片1-交通路口监控 -->
+              <div class="scene-card bg-surface rounded-lg p-4 border border-outline-variant/10">
+                <div class="flex items-center justify-between mb-2.5">
+                  <h3 class="text-sm font-semibold text-on-surface">交通路口监控</h3>
+                  <div class="flex items-center gap-2">
+                    <button class="btn-edit-scene p-1 rounded hover:bg-surface-container transition-colors" data-scene="1">
+                      <i data-lucide="pencil" class="w-3.5 h-3.5 text-on-surface-variant"></i>
+                    </button>
+                    <button class="btn-delete-scene p-1 rounded hover:bg-surface-container transition-colors" data-scene="1">
+                      <i data-lucide="trash-2" class="w-3.5 h-3.5 text-error/70"></i>
+                    </button>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2 flex-wrap mb-2">
+                  <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-surface-container text-xs text-on-surface">
+                    <span class="dot-glow w-2 h-2 bg-[#7C5CFF] text-[#7C5CFF]"></span>车辆
+                  </span>
+                  <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-surface-container text-xs text-on-surface">
+                    <span class="dot-glow w-2 h-2 bg-[#69E7FF] text-[#69E7FF]"></span>人员
+                  </span>
+                  <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-surface-container text-xs text-on-surface">
+                    <span class="dot-glow w-2 h-2 bg-[#69E7FF] text-[#69E7FF]"></span>车牌
+                  </span>
+                </div>
+                <div class="text-[10px] text-on-surface-variant">更新于 2小时前</div>
+              </div>
+
+              <!-- 场景卡片2-仓库烟火检测 -->
+              <div class="scene-card bg-surface rounded-lg p-4 border border-outline-variant/10">
+                <div class="flex items-center justify-between mb-2.5">
+                  <h3 class="text-sm font-semibold text-on-surface">仓库烟火检测</h3>
+                  <div class="flex items-center gap-2">
+                    <button class="btn-edit-scene p-1 rounded hover:bg-surface-container transition-colors" data-scene="2">
+                      <i data-lucide="pencil" class="w-3.5 h-3.5 text-on-surface-variant"></i>
+                    </button>
+                    <button class="btn-delete-scene p-1 rounded hover:bg-surface-container transition-colors" data-scene="2">
+                      <i data-lucide="trash-2" class="w-3.5 h-3.5 text-error/70"></i>
+                    </button>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2 flex-wrap mb-2">
+                  <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-surface-container text-xs text-on-surface">
+                    <span class="dot-glow w-2 h-2 bg-[#FF6B8A] text-[#FF6B8A]"></span>火焰
+                  </span>
+                  <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-surface-container text-xs text-on-surface">
+                    <span class="dot-glow w-2 h-2 bg-[#9AA7C7] text-[#9AA7C7]"></span>烟雾
+                  </span>
+                  <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-surface-container text-xs text-on-surface">
+                    <span class="dot-glow w-2 h-2 bg-[#69E7FF] text-[#69E7FF]"></span>人员
+                  </span>
+                </div>
+                <div class="text-[10px] text-on-surface-variant">更新于 5小时前</div>
+              </div>
+
+              <!-- 场景卡片3-河道巡检 -->
+              <div class="scene-card bg-surface rounded-lg p-4 border border-outline-variant/10">
+                <div class="flex items-center justify-between mb-2.5">
+                  <h3 class="text-sm font-semibold text-on-surface">河道巡检</h3>
+                  <div class="flex items-center gap-2">
+                    <button class="btn-edit-scene p-1 rounded hover:bg-surface-container transition-colors" data-scene="3">
+                      <i data-lucide="pencil" class="w-3.5 h-3.5 text-on-surface-variant"></i>
+                    </button>
+                    <button class="btn-delete-scene p-1 rounded hover:bg-surface-container transition-colors" data-scene="3">
+                      <i data-lucide="trash-2" class="w-3.5 h-3.5 text-error/70"></i>
+                    </button>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2 flex-wrap mb-2">
+                  <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-surface-container text-xs text-on-surface">
+                    <span class="dot-glow w-2 h-2 bg-[#62FAD3] text-[#62FAD3]"></span>垂钓行为
+                  </span>
+                  <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-surface-container text-xs text-on-surface">
+                    <span class="dot-glow w-2 h-2 bg-[#69E7FF] text-[#69E7FF]"></span>人员
+                  </span>
+                  <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-surface-container text-xs text-on-surface">
+                    <span class="dot-glow w-2 h-2 bg-[#7C5CFF] text-[#7C5CFF]"></span>车辆
+                  </span>
+                </div>
+                <div class="text-[10px] text-on-surface-variant">更新于 1天前</div>
+              </div>
+
+              <!-- 场景卡片4-农田监测 -->
+              <div class="scene-card bg-surface rounded-lg p-4 border border-outline-variant/10">
+                <div class="flex items-center justify-between mb-2.5">
+                  <h3 class="text-sm font-semibold text-on-surface">农田监测</h3>
+                  <div class="flex items-center gap-2">
+                    <button class="btn-edit-scene p-1 rounded hover:bg-surface-container transition-colors" data-scene="4">
+                      <i data-lucide="pencil" class="w-3.5 h-3.5 text-on-surface-variant"></i>
+                    </button>
+                    <button class="btn-delete-scene p-1 rounded hover:bg-surface-container transition-colors" data-scene="4">
+                      <i data-lucide="trash-2" class="w-3.5 h-3.5 text-error/70"></i>
+                    </button>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2 flex-wrap mb-2">
+                  <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-surface-container text-xs text-on-surface">
+                    <span class="dot-glow w-2 h-2 bg-[#FF9F43] text-[#FF9F43]"></span>病虫害
+                  </span>
+                  <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-surface-container text-xs text-on-surface">
+                    <span class="dot-glow w-2 h-2 bg-[#FFD166] text-[#FFD166]"></span>倒伏
+                  </span>
+                </div>
+                <div class="text-[10px] text-on-surface-variant">更新于 2天前</div>
+              </div>
+
+              <!-- 场景卡片5-工地安全 -->
+              <div class="scene-card bg-surface rounded-lg p-4 border border-outline-variant/10">
+                <div class="flex items-center justify-between mb-2.5">
+                  <h3 class="text-sm font-semibold text-on-surface">工地安全</h3>
+                  <div class="flex items-center gap-2">
+                    <button class="btn-edit-scene p-1 rounded hover:bg-surface-container transition-colors" data-scene="5">
+                      <i data-lucide="pencil" class="w-3.5 h-3.5 text-on-surface-variant"></i>
+                    </button>
+                    <button class="btn-delete-scene p-1 rounded hover:bg-surface-container transition-colors" data-scene="5">
+                      <i data-lucide="trash-2" class="w-3.5 h-3.5 text-error/70"></i>
+                    </button>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2 flex-wrap mb-2">
+                  <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-surface-container text-xs text-on-surface">
+                    <span class="dot-glow w-2 h-2 bg-[#FFD166] text-[#FFD166]"></span>安全帽
+                  </span>
+                  <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-surface-container text-xs text-on-surface">
+                    <span class="dot-glow w-2 h-2 bg-[#62FAD3] text-[#62FAD3]"></span>施工
+                  </span>
+                  <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-surface-container text-xs text-on-surface">
+                    <span class="dot-glow w-2 h-2 bg-[#69E7FF] text-[#69E7FF]"></span>人员
+                  </span>
+                </div>
+                <div class="text-[10px] text-on-surface-variant">更新于 3天前</div>
+              </div>
+
+              <!-- 场景卡片6-园区安防 -->
+              <div class="scene-card bg-surface rounded-lg p-4 border border-outline-variant/10">
+                <div class="flex items-center justify-between mb-2.5">
+                  <h3 class="text-sm font-semibold text-on-surface">园区安防</h3>
+                  <div class="flex items-center gap-2">
+                    <button class="btn-edit-scene p-1 rounded hover:bg-surface-container transition-colors" data-scene="6">
+                      <i data-lucide="pencil" class="w-3.5 h-3.5 text-on-surface-variant"></i>
+                    </button>
+                    <button class="btn-delete-scene p-1 rounded hover:bg-surface-container transition-colors" data-scene="6">
+                      <i data-lucide="trash-2" class="w-3.5 h-3.5 text-error/70"></i>
+                    </button>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2 flex-wrap mb-2">
+                  <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-surface-container text-xs text-on-surface">
+                    <span class="dot-glow w-2 h-2 bg-[#FF6B8A] text-[#FF6B8A]"></span>入侵
+                  </span>
+                  <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-surface-container text-xs text-on-surface">
+                    <span class="dot-glow w-2 h-2 bg-[#69E7FF] text-[#69E7FF]"></span>人员
+                  </span>
+                  <span class="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-surface-container text-xs text-on-surface">
+                    <span class="dot-glow w-2 h-2 bg-[#7C5CFF] text-[#7C5CFF]"></span>车辆
+                  </span>
+                </div>
+                <div class="text-[10px] text-on-surface-variant">更新于 4天前</div>
+              </div>
+
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 底部标签统计区 -->
+      <div class="grid grid-cols-2 gap-6">
+
+        <!-- 类别分布横向条形图 -->
+        <div class="glass rounded-lg p-5">
+          <h2 class="text-base font-semibold text-on-surface mb-4">类别分布</h2>
+          <div class="space-y-4">
+            <!-- 目标类 -->
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="text-sm text-on-surface">目标类</span>
+                <span class="text-sm font-semibold text-primary">20</span>
+              </div>
+              <div class="w-full h-2.5 bg-surface-container rounded-full overflow-hidden">
+                <div class="h-full rounded-full bg-gradient-to-r from-primary to-primary-container" style="width: 83.3%"></div>
+              </div>
+            </div>
+            <!-- 行为类 -->
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="text-sm text-on-surface">行为类</span>
+                <span class="text-sm font-semibold text-success">8</span>
+              </div>
+              <div class="w-full h-2.5 bg-surface-container rounded-full overflow-hidden">
+                <div class="h-full rounded-full bg-gradient-to-r from-success to-[#62FAD3]/60" style="width: 33.3%"></div>
+              </div>
+            </div>
+            <!-- 状态类 -->
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="text-sm text-on-surface">状态类</span>
+                <span class="text-sm font-semibold text-warning">4</span>
+              </div>
+              <div class="w-full h-2.5 bg-surface-container rounded-full overflow-hidden">
+                <div class="h-full rounded-full bg-gradient-to-r from-warning to-[#FFD166]/60" style="width: 16.7%"></div>
+              </div>
+            </div>
+            <!-- 场景类 -->
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="text-sm text-on-surface">场景类</span>
+                <span class="text-sm font-semibold text-accent">16</span>
+              </div>
+              <div class="w-full h-2.5 bg-surface-container rounded-full overflow-hidden">
+                <div class="h-full rounded-full bg-gradient-to-r from-accent to-[#69E7FF]/60" style="width: 66.7%"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 标签增长趋势简化图 -->
+        <div class="glass rounded-lg p-5">
+          <h2 class="text-base font-semibold text-on-surface mb-4">标签增长趋势</h2>
+          <div class="relative h-44">
+            <!-- Y轴刻度 -->
+            <div class="absolute left-0 top-0 bottom-6 w-8 flex flex-col justify-between text-[10px] text-on-surface-variant">
+              <span>50</span>
+              <span>40</span>
+              <span>30</span>
+              <span>20</span>
+              <span>10</span>
+              <span>0</span>
+            </div>
+            <!-- 图表区域 -->
+            <div class="ml-10 h-full relative">
+              <!-- 水平网格线 -->
+              <div class="absolute inset-0 bottom-6 flex flex-col justify-between">
+                <div class="border-t border-outline-variant/10"></div>
+                <div class="border-t border-outline-variant/10"></div>
+                <div class="border-t border-outline-variant/10"></div>
+                <div class="border-t border-outline-variant/10"></div>
+                <div class="border-t border-outline-variant/10"></div>
+                <div class="border-t border-outline-variant/10"></div>
+              </div>
+              <!-- SVG折线图 -->
+              <svg class="absolute inset-0 bottom-6 w-full" viewBox="0 0 400 150" preserveAspectRatio="none">
+                <defs>
+                  <linearGradient id="lineGradient" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#7C5CFF" stop-opacity="0.3"/>
+                    <stop offset="100%" stop-color="#7C5CFF" stop-opacity="0"/>
+                  </linearGradient>
+                </defs>
+                <!-- 填充区域 -->
+                <polygon points="0,120 40,105 80,96 120,87 160,75 200,66 240,54 280,42 320,30 360,24 400,15 400,150 0,150"
+                  fill="url(#lineGradient)" />
+                <!-- 折线 -->
+                <polyline points="0,120 40,105 80,96 120,87 160,75 200,66 240,54 280,42 320,30 360,24 400,15"
+                  fill="none" stroke="#7C5CFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+                <!-- 数据点 -->
+                <circle cx="0" cy="120" r="3" fill="#7C5CFF" />
+                <circle cx="40" cy="105" r="3" fill="#7C5CFF" />
+                <circle cx="80" cy="96" r="3" fill="#7C5CFF" />
+                <circle cx="120" cy="87" r="3" fill="#7C5CFF" />
+                <circle cx="160" cy="75" r="3" fill="#7C5CFF" />
+                <circle cx="200" cy="66" r="3" fill="#7C5CFF" />
+                <circle cx="240" cy="54" r="3" fill="#7C5CFF" />
+                <circle cx="280" cy="42" r="3" fill="#7C5CFF" />
+                <circle cx="320" cy="30" r="3" fill="#7C5CFF" />
+                <circle cx="360" cy="24" r="3" fill="#7C5CFF" />
+                <circle cx="400" cy="15" r="3.5" fill="#7C5CFF" stroke="#070A14" stroke-width="2" />
+              </svg>
+              <!-- X轴标签 -->
+              <div class="absolute bottom-0 left-0 right-0 flex justify-between text-[10px] text-on-surface-variant">
+                <span>1月</span>
+                <span>2月</span>
+                <span>3月</span>
+                <span>4月</span>
+                <span>5月</span>
+                <span>6月</span>
+                <span>7月</span>
+                <span>8月</span>
+                <span>9月</span>
+                <span>10月</span>
+                <span>11月</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 新增标签弹窗 -->
+      <div id="modal-add-label" class="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50 hidden">
+        <div class="bg-surface rounded-xl shadow-dialog max-w-md w-full p-6 border border-outline-variant/10">
+          <div class="flex items-center justify-between mb-5">
+            <h3 class="text-lg font-semibold text-on-surface">新增标签</h3>
+            <button id="btn-close-add-label" class="p-1 rounded-lg hover:bg-surface-container transition-colors">
+              <i data-lucide="x" class="w-4 h-4 text-on-surface-variant"></i>
+            </button>
+          </div>
+          <div class="space-y-4">
+            <div>
+              <label class="text-sm text-on-surface-variant mb-1.5 block">标签名称</label>
+              <input id="input-label-name" class="w-full bg-surface-container border-none rounded-md px-3 py-2 text-sm text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:ring-2 focus:ring-primary/30" placeholder="输入标签名称" />
+            </div>
+            <div>
+              <label class="text-sm text-on-surface-variant mb-1.5 block">标签描述</label>
+              <input id="input-label-desc" class="w-full bg-surface-container border-none rounded-md px-3 py-2 text-sm text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:ring-2 focus:ring-primary/30" placeholder="输入标签描述" />
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+              <div>
+                <label class="text-sm text-on-surface-variant mb-1.5 block">标签类别</label>
+                <select id="select-label-category" class="w-full bg-surface-container border-none rounded-md px-3 py-2 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30">
+                  <option>目标</option>
+                  <option>行为</option>
+                  <option>状态</option>
+                  <option>场景</option>
+                </select>
+              </div>
+              <div>
+                <label class="text-sm text-on-surface-variant mb-1.5 block">标签颜色</label>
+                <div id="color-picker" class="flex items-center gap-2 mt-1">
+                  <button class="color-option w-7 h-7 rounded-full bg-[#7C5CFF] ring-2 ring-primary/50" data-color="#7C5CFF"></button>
+                  <button class="color-option w-7 h-7 rounded-full bg-[#69E7FF]" data-color="#69E7FF"></button>
+                  <button class="color-option w-7 h-7 rounded-full bg-[#62FAD3]" data-color="#62FAD3"></button>
+                  <button class="color-option w-7 h-7 rounded-full bg-[#FF6B8A]" data-color="#FF6B8A"></button>
+                  <button class="color-option w-7 h-7 rounded-full bg-[#FFD166]" data-color="#FFD166"></button>
+                  <button class="color-option w-7 h-7 rounded-full bg-[#FF9F43]" data-color="#FF9F43"></button>
+                </div>
+              </div>
+            </div>
+            <div>
+              <label class="text-sm text-on-surface-variant mb-1.5 block">父标签</label>
+              <select id="select-parent-label" class="w-full bg-surface-container border-none rounded-md px-3 py-2 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30">
+                <option>无</option>
+                <option>目标对象</option>
+                <option>行为动作</option>
+                <option>状态属性</option>
+              </select>
+            </div>
+          </div>
+          <div class="flex justify-end gap-3 mt-6">
+            <button id="btn-cancel-add-label" class="bg-surface-container text-on-surface px-4 py-2 rounded-md text-sm font-medium hover:bg-surface-container-high transition-colors">取消</button>
+            <button id="btn-confirm-add-label" class="bg-primary text-on-primary px-4 py-2 rounded-md text-sm font-medium hover:opacity-90 transition-colors">确认创建</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 新增场景弹窗 -->
+      <div id="modal-add-scene" class="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50 hidden">
+        <div class="bg-surface rounded-xl shadow-dialog max-w-md w-full p-6 border border-outline-variant/10">
+          <div class="flex items-center justify-between mb-5">
+            <h3 class="text-lg font-semibold text-on-surface">新增场景</h3>
+            <button id="btn-close-add-scene" class="p-1 rounded-lg hover:bg-surface-container transition-colors">
+              <i data-lucide="x" class="w-4 h-4 text-on-surface-variant"></i>
+            </button>
+          </div>
+          <div class="space-y-4">
+            <div>
+              <label class="text-sm text-on-surface-variant mb-1.5 block">场景名称</label>
+              <input id="input-scene-name" class="w-full bg-surface-container border-none rounded-md px-3 py-2 text-sm text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:ring-2 focus:ring-primary/30" placeholder="输入场景名称" />
+            </div>
+            <div>
+              <label class="text-sm text-on-surface-variant mb-1.5 block">场景描述</label>
+              <input id="input-scene-desc" class="w-full bg-surface-container border-none rounded-md px-3 py-2 text-sm text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:ring-2 focus:ring-primary/30" placeholder="输入场景描述" />
+            </div>
+            <div>
+              <label class="text-sm text-on-surface-variant mb-1.5 block">关联标签</label>
+              <div id="label-checkboxes" class="flex flex-wrap gap-2">
+                <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-surface-container text-xs text-on-surface cursor-pointer hover:bg-surface-container-high transition-colors">
+                  <input type="checkbox" class="accent-primary w-3 h-3" /> 车辆
+                </label>
+                <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-surface-container text-xs text-on-surface cursor-pointer hover:bg-surface-container-high transition-colors">
+                  <input type="checkbox" class="accent-primary w-3 h-3" /> 人员
+                </label>
+                <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-surface-container text-xs text-on-surface cursor-pointer hover:bg-surface-container-high transition-colors">
+                  <input type="checkbox" class="accent-primary w-3 h-3" /> 火焰
+                </label>
+                <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-surface-container text-xs text-on-surface cursor-pointer hover:bg-surface-container-high transition-colors">
+                  <input type="checkbox" class="accent-primary w-3 h-3" /> 烟雾
+                </label>
+                <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-surface-container text-xs text-on-surface cursor-pointer hover:bg-surface-container-high transition-colors">
+                  <input type="checkbox" class="accent-primary w-3 h-3" /> 垂钓行为
+                </label>
+                <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-surface-container text-xs text-on-surface cursor-pointer hover:bg-surface-container-high transition-colors">
+                  <input type="checkbox" class="accent-primary w-3 h-3" /> 倒伏
+                </label>
+                <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-surface-container text-xs text-on-surface cursor-pointer hover:bg-surface-container-high transition-colors">
+                  <input type="checkbox" class="accent-primary w-3 h-3" /> 病虫害
+                </label>
+                <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-surface-container text-xs text-on-surface cursor-pointer hover:bg-surface-container-high transition-colors">
+                  <input type="checkbox" class="accent-primary w-3 h-3" /> 安全帽
+                </label>
+                <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-surface-container text-xs text-on-surface cursor-pointer hover:bg-surface-container-high transition-colors">
+                  <input type="checkbox" class="accent-primary w-3 h-3" /> 车牌
+                </label>
+                <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-surface-container text-xs text-on-surface cursor-pointer hover:bg-surface-container-high transition-colors">
+                  <input type="checkbox" class="accent-primary w-3 h-3" /> 无人机
+                </label>
+                <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-surface-container text-xs text-on-surface cursor-pointer hover:bg-surface-container-high transition-colors">
+                  <input type="checkbox" class="accent-primary w-3 h-3" /> 施工
+                </label>
+                <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-surface-container text-xs text-on-surface cursor-pointer hover:bg-surface-container-high transition-colors">
+                  <input type="checkbox" class="accent-primary w-3 h-3" /> 入侵
+                </label>
+              </div>
+            </div>
+          </div>
+          <div class="flex justify-end gap-3 mt-6">
+            <button id="btn-cancel-add-scene" class="bg-surface-container text-on-surface px-4 py-2 rounded-md text-sm font-medium hover:bg-surface-container-high transition-colors">取消</button>
+            <button id="btn-confirm-add-scene" class="bg-primary text-on-primary px-4 py-2 rounded-md text-sm font-medium hover:opacity-90 transition-colors">确认创建</button>
+          </div>
+        </div>
+      </div>
+
+    </main>
+    <!-- @main-content:end -->
+  </div>
+
+  <script>
+    $(function () {
+
+      // === 标签搜索筛选 ===
+      $('#label-search').on('input', function () {
+        var keyword = $(this).val().toLowerCase().trim();
+        $('#label-list .label-item').each(function () {
+          var name = $(this).data('name').toString().toLowerCase();
+          var category = $(this).data('category').toString().toLowerCase();
+          var desc = $(this).find('.text-on-surface-variant').first().text().toLowerCase();
+          if (name.indexOf(keyword) !== -1 || category.indexOf(keyword) !== -1 || desc.indexOf(keyword) !== -1) {
+            $(this).show();
+          } else {
+            $(this).hide();
+          }
+        });
+      });
+
+      // === 标签展开/折叠详情 ===
+      $('#label-list').on('click', '.label-item > div:first-child', function (e) {
+        // 避免点击输入框等表单元素时触发折叠
+        if ($(e.target).is('input, select, button, textarea')) return;
+        var $detail = $(this).siblings('.label-detail');
+        var $chevron = $(this).find('.label-chevron');
+        if ($detail.hasClass('expanded')) {
+          $detail.removeClass('expanded');
+          $chevron.css('transform', 'rotate(0deg)');
+        } else {
+          // 折叠其他已展开的
+          $('#label-list .label-detail.expanded').removeClass('expanded');
+          $('#label-list .label-chevron').css('transform', 'rotate(0deg)');
+          $detail.addClass('expanded');
+          $chevron.css('transform', 'rotate(180deg)');
+        }
+      });
+
+      // === 标签详情取消按钮 ===
+      $('#label-list').on('click', '.btn-cancel-edit', function (e) {
+        e.stopPropagation();
+        var $detail = $(this).closest('.label-detail');
+        $detail.removeClass('expanded');
+        $detail.siblings('div:first-child').find('.label-chevron').css('transform', 'rotate(0deg)');
+      });
+
+      // === 标签详情保存按钮 ===
+      // 复杂交互 - 点击保存后应实现：
+      // 1. 读取当前编辑区的名称、描述、颜色、父标签值
+      // 2. 验证名称非空，若为空则高亮提示
+      // 3. 调用后端API保存修改
+      // 4. 成功后更新列表项的显示文本（名称、描述、颜色圆点）
+      // 5. 折叠详情区并显示保存成功提示
+      $('#label-list').on('click', '.btn-save-edit', function (e) {
+        e.stopPropagation();
+        var $detail = $(this).closest('.label-detail');
+        $detail.removeClass('expanded');
+        $detail.siblings('div:first-child').find('.label-chevron').css('transform', 'rotate(0deg)');
+        console.log('保存标签修改:', $(this).closest('.label-item').data('id'));
+      });
+
+      // === 新增标签弹窗 ===
+      $('#btn-add-label').on('click', function () {
+        $('#modal-add-label').removeClass('hidden');
+      });
+      $('#btn-close-add-label, #btn-cancel-add-label').on('click', function () {
+        $('#modal-add-label').addClass('hidden');
+      });
+      // 颜色选择
+      $('#color-picker').on('click', '.color-option', function () {
+        $('#color-picker .color-option').removeClass('ring-2 ring-primary/50 ring-accent/50 ring-success/50 ring-error/50 ring-warning/50');
+        $(this).addClass('ring-2 ring-primary/50');
+      });
+      // 确认创建标签
+      // 复杂交互 - 点击确认创建后应实现：
+      // 1. 读取表单中的名称、描述、类别、颜色、父标签
+      // 2. 验证名称非空
+      // 3. 调用后端API创建标签
+      // 4. 成功后在标签列表顶部插入新的标签项DOM节点
+      // 5. 更新顶部统计数字（标签总数+1）
+      // 6. 关闭弹窗并清空表单，显示创建成功提示
+      $('#btn-confirm-add-label').on('click', function () {
+        var name = $('#input-label-name').val().trim();
+        if (!name) {
+          $('#input-label-name').focus();
+          return;
+        }
+        console.log('创建标签:', name);
+        $('#modal-add-label').addClass('hidden');
+        $('#input-label-name').val('');
+        $('#input-label-desc').val('');
+      });
+
+      // === 新增场景弹窗 ===
+      $('#btn-add-scene').on('click', function () {
+        $('#modal-add-scene').removeClass('hidden');
+      });
+      $('#btn-close-add-scene, #btn-cancel-add-scene').on('click', function () {
+        $('#modal-add-scene').addClass('hidden');
+      });
+      // 确认创建场景
+      // 复杂交互 - 点击确认创建后应实现：
+      // 1. 读取场景名称、描述、勾选的标签列表
+      // 2. 验证场景名称非空
+      // 3. 调用后端API创建场景
+      // 4. 成功后在场景列表底部插入新的场景卡片DOM节点
+      // 5. 更新顶部统计数字（场景总数+1）
+      // 6. 关闭弹窗并清空表单，显示创建成功提示
+      $('#btn-confirm-add-scene').on('click', function () {
+        var name = $('#input-scene-name').val().trim();
+        if (!name) {
+          $('#input-scene-name').focus();
+          return;
+        }
+        console.log('创建场景:', name);
+        $('#modal-add-scene').addClass('hidden');
+        $('#input-scene-name').val('');
+        $('#input-scene-desc').val('');
+      });
+
+      // === 场景编辑按钮 ===
+      // 复杂交互 - 点击编辑后应实现：
+      // 1. 打开与新增场景类似的弹窗，但预填当前场景信息
+      // 2. 标签勾选列表回显当前场景已关联的标签
+      // 3. 保存时更新该场景卡片的显示内容
+      $('#scene-list').on('click', '.btn-edit-scene', function () {
+        var sceneId = $(this).data('scene');
+        console.log('编辑场景:', sceneId);
+      });
+
+      // === 场景删除按钮 ===
+      // 点击后应实现：
+      // 1. 弹出确认对话框"确认删除该场景？"
+      // 2. 确认后调用后端API删除
+      // 3. 成功后移除该场景卡片DOM节点
+      // 4. 更新顶部统计数字（场景总数-1）
+      $('#scene-list').on('click', '.btn-delete-scene', function () {
+        var sceneId = $(this).data('scene');
+        console.log('删除场景:', sceneId);
+      });
+
+      // === 弹窗点击遮罩关闭 ===
+      $('#modal-add-label, #modal-add-scene').on('click', function (e) {
+        if ($(e.target).is('.fixed')) {
+          $(this).addClass('hidden');
+        }
+      });
+
+    });
+  </script>
+
+  <script>lucide.createIcons();</script>
+</body>
+
+</html>

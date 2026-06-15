@@ -1,0 +1,1249 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <link href="https://lf-code-agent.coze.cn/obj/x-ai-cn/fonts/google/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/jquery/jquery-3.7.1.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/lucide/lucide-1.11.0.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/tailwindcss/tailwindcss-browser-4.2.4.min.js"></script>
+
+  <style type="text/tailwindcss">
+    @theme {
+      /* === 品牌色 === */
+      --color-primary:              #7C5CFF;
+      --color-primary-container:    #9B82FF;
+      --color-on-primary:           #ffffff;
+      /* === 背景 / 表面 === */
+      --color-background:                 #070A14;
+      --color-surface-container-lowest:   #0C1022;
+      --color-surface:                    #111528;
+      --color-surface-container:          #181D35;
+      --color-surface-container-high:     #1E2442;
+      --color-surface-container-highest:  #252C4F;
+      /* === 文字 === */
+      --color-on-surface:           #F7FAFF;
+      --color-on-surface-variant:   #9AA7C7;
+      /* === 功能色 === */
+      --color-success:  #62FAD3;
+      --color-error:    #FF6B8A;
+      --color-warning:  #FFD166;
+      /* === 边框 === */
+      --color-outline:          rgba(255,255,255,0.15);
+      --color-outline-variant:  rgba(255,255,255,0.08);
+      /* === 强调色 === */
+      --color-accent: #69E7FF;
+      /* === 圆角 === */
+      --radius-sm:   0.375rem;
+      --radius-md:   0.5rem;
+      --radius-lg:   0.75rem;
+      --radius-xl:   1rem;
+      --radius-2xl:  1.25rem;
+      --radius-full: 9999px;
+      /* === 阴影 === */
+      --shadow-card:   0 2px 12px rgba(0,0,0,0.4);
+      --shadow-float:  0 10px 30px rgba(0,0,0,0.5);
+      --shadow-dialog: 0 25px 60px rgba(0,0,0,0.6);
+      /* === 霓虹发光 === */
+      --shadow-glow-primary: 0 0 20px rgba(124,92,255,0.3);
+      --shadow-glow-accent:  0 0 20px rgba(105,231,255,0.3);
+      --shadow-glow-success: 0 0 16px rgba(98,250,211,0.25);
+      /* === 字体 === */
+      --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+    }
+  </style>
+
+  <style>
+    /* 毛玻璃效果 */
+    .glass {
+      background: rgba(255,255,255,0.06);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    .glass-strong {
+      background: rgba(255,255,255,0.1);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+    /* 霓虹发光文字 */
+    .text-glow-primary { text-shadow: 0 0 12px rgba(124,92,255,0.5); }
+    .text-glow-accent { text-shadow: 0 0 12px rgba(105,231,255,0.5); }
+    .text-glow-success { text-shadow: 0 0 12px rgba(98,250,211,0.5); }
+    /* 状态呼吸灯 */
+    @keyframes pulse-glow {
+      0%, 100% { opacity: 1; box-shadow: 0 0 6px currentColor; }
+      50% { opacity: 0.5; box-shadow: 0 0 2px currentColor; }
+    }
+    .animate-pulse-glow { animation: pulse-glow 2s ease-in-out infinite; }
+    /* 渐变按钮 */
+    .btn-gradient {
+      background: linear-gradient(135deg, #7C5CFF 0%, #69E7FF 100%);
+      color: #fff;
+      font-weight: 600;
+      transition: all 0.2s;
+    }
+    .btn-gradient:hover {
+      box-shadow: 0 0 24px rgba(124,92,255,0.4);
+      transform: translateY(-1px);
+    }
+    /* 侧边栏激活态 */
+    .nav-active {
+      background: rgba(124,92,255,0.15);
+      color: #7C5CFF;
+      border-left: 2px solid #7C5CFF;
+    }
+    /* 滚动条 */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.2); }
+
+    /* 模型卡片hover浮起 */
+    .model-card {
+      transition: transform 0.25s ease, box-shadow 0.25s ease;
+    }
+    .model-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 12px 36px rgba(0,0,0,0.5), 0 0 20px rgba(124,92,255,0.1);
+    }
+    /* mAP霓虹发光 */
+    .map-glow {
+      color: #62FAD3;
+      text-shadow: 0 0 20px rgba(98,250,211,0.6), 0 0 40px rgba(98,250,211,0.3);
+    }
+    /* 详情面板展开动画 */
+    .detail-panel {
+      max-height: 0;
+      overflow: hidden;
+      transition: max-height 0.4s ease, opacity 0.3s ease, padding 0.3s ease;
+      opacity: 0;
+    }
+    .detail-panel.expanded {
+      max-height: 800px;
+      opacity: 1;
+    }
+    /* 训练曲线容器 */
+    .chart-line {
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+  </style>
+
+  <!-- 图片兜底 -->
+  <script>
+    document.addEventListener('error', function (e) {
+      const img = e.target;
+      if (img.tagName !== 'IMG' || img.dataset.fallback) return;
+      img.dataset.fallback = '1';
+      const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const cat = img.getAttribute('data-category') || '其他';
+      const alt = img.getAttribute('alt') || '';
+      const label = esc(alt.length > 8 ? alt.slice(0, 8) + '…' : alt);
+      const icons = { '人物': '👤', '自然风景': '🏞', '动物': '🐾', '建筑城市': '🏙', '运动体育': '⚽', '交通工具': '🚗', '食物': '🍽', '服饰时尚': '👗', '商业科技': '💼', '游戏娱乐': '🎮', '艺术': '🎨', '其他': '🖼' };
+      const icon = icons[cat] || '🖼';
+      const w = img.width || 400, h = img.height || 300;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="%23111528"/><text x="50%" y="45%" text-anchor="middle" font-size="${Math.min(w, h) * 0.18}" dominant-baseline="central">${icon}</text><text x="50%" y="68%" text-anchor="middle" font-size="${Math.min(w, h) * 0.07}" fill="%239AA7C7" font-family="system-ui,sans-serif" dominant-baseline="central">${label}</text></svg>`;
+      img.src = 'data:image/svg+xml,' + svg;
+    }, true);
+  </script>
+</head>
+
+<body class="bg-background text-on-surface font-sans min-h-screen">
+
+  <!-- @nav:start 导航组件 -->
+  <!-- 顶部导航栏 -->
+  <header class="sticky top-0 z-50 h-14 flex items-center justify-between px-5 glass-strong">
+    <div class="flex items-center gap-3">
+      <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-primary to-accent flex items-center justify-center">
+        <i data-lucide="brain" class="w-4 h-4 text-white"></i>
+      </div>
+      <span class="font-bold text-base text-glow-primary">SmartAI 算法工厂</span>
+    </div>
+    <div class="flex items-center gap-4">
+      <button class="relative p-2 rounded-lg hover:bg-surface-container transition-colors">
+        <i data-lucide="bell" class="w-4 h-4 text-on-surface-variant"></i>
+        <span class="absolute top-1 right-1 w-2 h-2 rounded-full bg-error"></span>
+      </button>
+      <div class="flex items-center gap-2">
+        <div class="w-7 h-7 rounded-full bg-gradient-to-br from-primary to-accent flex items-center justify-center text-xs font-bold text-white">初</div>
+        <span class="text-sm text-on-surface-variant">小初</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="flex" style="height: calc(100vh - 3.5rem)">
+    <!-- 侧边栏 -->
+    <aside class="w-56 shrink-0 bg-surface-container-lowest overflow-y-auto border-r border-outline-variant/10">
+      <div class="p-3 space-y-1">
+        <!-- 工作台 -->
+        <div class="mb-2">
+          <a href="dashboard.html" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-sm font-medium transition-colors">
+            <i data-lucide="layout-dashboard" class="w-4 h-4"></i>工作台
+          </a>
+        </div>
+        <!-- 智能预检 -->
+        <div class="mb-1">
+          <div class="px-3 py-1.5 text-xs font-semibold text-on-surface-variant/60 uppercase tracking-wider">智能预检</div>
+          <a href="upload-detect.html" class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-sm font-medium transition-colors">
+            <i data-lucide="scan-search" class="w-4 h-4"></i>上传检测
+          </a>
+          <a href="detect-tasks.html" class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-sm font-medium transition-colors">
+            <i data-lucide="list-checks" class="w-4 h-4"></i>检测任务
+          </a>
+          <a href="data-center.html" class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-sm font-medium transition-colors">
+            <i data-lucide="chart-bar" class="w-4 h-4"></i>数据中心
+          </a>
+        </div>
+        <!-- 模型训练 -->
+        <div class="mb-1">
+          <div class="px-3 py-1.5 text-xs font-semibold text-on-surface-variant/60 uppercase tracking-wider">模型训练</div>
+          <a href="training-tasks.html" class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-sm font-medium transition-colors">
+            <i data-lucide="flame" class="w-4 h-4"></i>训练任务
+          </a>
+          <a href="model-library.html" class="flex items-center gap-3 px-3 py-2 rounded-lg nav-active text-sm font-medium" aria-current="page">
+            <i data-lucide="boxes" class="w-4 h-4"></i>模型库
+          </a>
+        </div>
+        <!-- 验证平台 -->
+        <div class="mb-1">
+          <div class="px-3 py-1.5 text-xs font-semibold text-on-surface-variant/60 uppercase tracking-wider">验证平台</div>
+          <a href="validation.html" class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-sm font-medium transition-colors">
+            <i data-lucide="shield-check" class="w-4 h-4"></i>模型验证
+          </a>
+        </div>
+        <!-- 标签系统 -->
+        <div class="mb-1">
+          <div class="px-3 py-1.5 text-xs font-semibold text-on-surface-variant/60 uppercase tracking-wider">标签系统</div>
+          <a href="label-management.html" class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-sm font-medium transition-colors">
+            <i data-lucide="tags" class="w-4 h-4"></i>标签管理
+          </a>
+        </div>
+        <!-- 智能工作流 -->
+        <div class="mb-1">
+          <div class="px-3 py-1.5 text-xs font-semibold text-on-surface-variant/60 uppercase tracking-wider">智能工作流</div>
+          <a href="workflow-designer.html" class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-sm font-medium transition-colors">
+            <i data-lucide="workflow" class="w-4 h-4"></i>流程设计器
+          </a>
+          <a href="workflow-instances.html" class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-sm font-medium transition-colors">
+            <i data-lucide="play-circle" class="w-4 h-4"></i>流程实例
+          </a>
+        </div>
+      </div>
+    </aside>
+    <!-- @nav:end 导航组件 -->
+
+    <!-- @main-content:start -->
+    <main class="flex-1 min-w-0 overflow-y-auto bg-background p-6">
+
+      <!-- 页面标题区 -->
+      <div class="mb-6">
+        <h1 class="text-2xl font-bold text-on-surface">模型库</h1>
+        <p class="text-sm text-on-surface-variant mt-1">管理训练完成的模型，查看性能指标与训练详情</p>
+      </div>
+
+      <!-- 顶部操作栏 -->
+      <div class="flex items-center gap-4 mb-6">
+        <!-- 搜索框 -->
+        <div class="relative flex-1 max-w-xs">
+          <i data-lucide="search" class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-on-surface-variant/50"></i>
+          <input id="search-input" type="text" placeholder="搜索模型名称..." class="w-full bg-surface-container border-none rounded-lg pl-9 pr-3 py-2 text-sm text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:ring-2 focus:ring-primary/30 transition-colors"/>
+        </div>
+        <!-- 架构筛选 -->
+        <div class="flex items-center gap-1 bg-surface-container rounded-lg p-1" id="arch-filter">
+          <button id="filter-all" class="arch-filter-btn px-3 py-1.5 rounded-md text-xs font-medium bg-primary/15 text-primary transition-colors" data-arch="all">全部</button>
+          <button id="filter-yolov5" class="arch-filter-btn px-3 py-1.5 rounded-md text-xs font-medium text-on-surface-variant hover:text-on-surface transition-colors" data-arch="yolov5">YOLOv5</button>
+          <button id="filter-yolov8" class="arch-filter-btn px-3 py-1.5 rounded-md text-xs font-medium text-on-surface-variant hover:text-on-surface transition-colors" data-arch="yolov8">YOLOv8</button>
+          <button id="filter-resnet" class="arch-filter-btn px-3 py-1.5 rounded-md text-xs font-medium text-on-surface-variant hover:text-on-surface transition-colors" data-arch="resnet">ResNet</button>
+        </div>
+        <!-- 排序 -->
+        <div class="flex items-center gap-1 bg-surface-container rounded-lg p-1" id="sort-group">
+          <button id="sort-newest" class="sort-btn px-3 py-1.5 rounded-md text-xs font-medium bg-primary/15 text-primary transition-colors" data-sort="newest">最新</button>
+          <button id="sort-performance" class="sort-btn px-3 py-1.5 rounded-md text-xs font-medium text-on-surface-variant hover:text-on-surface transition-colors" data-sort="performance">性能最优</button>
+        </div>
+      </div>
+
+      <!-- 模型卡片网格 -->
+      <div class="grid grid-cols-3 gap-5" id="model-grid">
+
+        <!-- 列表-模型1: 车辆检测-YOLOv8n -->
+        <div class="model-card glass rounded-xl cursor-pointer" data-arch="yolov8" data-name="车辆检测-YOLOv8n" data-map="0.923" data-id="1">
+          <div class="p-5">
+            <!-- 卡片头部：图标+名称+版本 -->
+            <div class="flex items-start gap-3 mb-4">
+              <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-primary to-accent flex items-center justify-center shrink-0">
+                <i data-lucide="car" class="w-5 h-5 text-white"></i>
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-2">
+                  <h3 class="text-base font-semibold text-on-surface truncate">车辆检测-YOLOv8n</h3>
+                  <span class="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-primary/15 text-primary shrink-0">v2.1</span>
+                </div>
+                <div class="flex items-center gap-2 mt-1">
+                  <span class="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-accent/15 text-accent">YOLOv8</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 性能指标 -->
+            <div class="mb-4">
+              <div class="flex items-baseline gap-2 mb-2">
+                <span class="text-xs text-on-surface-variant">mAP</span>
+                <span class="text-2xl font-bold map-glow">0.923</span>
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                <div class="text-center p-1.5 rounded bg-surface-container/50">
+                  <div class="text-xs text-on-surface-variant">精确率</div>
+                  <div class="text-sm font-semibold text-on-surface mt-0.5">0.91</div>
+                </div>
+                <div class="text-center p-1.5 rounded bg-surface-container/50">
+                  <div class="text-xs text-on-surface-variant">召回率</div>
+                  <div class="text-sm font-semibold text-on-surface mt-0.5">0.88</div>
+                </div>
+                <div class="text-center p-1.5 rounded bg-surface-container/50">
+                  <div class="text-xs text-on-surface-variant">F1</div>
+                  <div class="text-sm font-semibold text-on-surface mt-0.5">0.89</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 元信息 -->
+            <div class="space-y-1.5 mb-4">
+              <div class="flex items-center gap-2 text-xs text-on-surface-variant">
+                <i data-lucide="database" class="w-3.5 h-3.5"></i>
+                <span>训练集：COCO-vehicle-2024</span>
+              </div>
+              <div class="flex items-center justify-between text-xs text-on-surface-variant">
+                <div class="flex items-center gap-2">
+                  <i data-lucide="hard-drive" class="w-3.5 h-3.5"></i>
+                  <span>14.2MB</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <i data-lucide="calendar" class="w-3.5 h-3.5"></i>
+                  <span>2024-12-15</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 操作按钮 -->
+            <div class="flex items-center gap-2 pt-3 border-t border-outline-variant/20">
+              <button id="btn-download-1" class="flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-surface-container hover:bg-surface-container-high text-on-surface transition-colors">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>下载
+              </button>
+              <button id="btn-deploy-1" class="flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium btn-gradient">
+                <i data-lucide="rocket" class="w-3.5 h-3.5"></i>部署
+              </button>
+              <a href="validation.html?model_id=1" id="btn-validate-1" class="flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-surface-container hover:bg-surface-container-high text-accent transition-colors">
+                <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>验证
+              </a>
+            </div>
+          </div>
+
+          <!-- 详情展开面板 -->
+          <div class="detail-panel border-t border-outline-variant/20" id="detail-panel-1">
+            <div class="p-5 space-y-4">
+              <!-- 训练参数 -->
+              <div>
+                <h4 class="text-sm font-semibold text-on-surface mb-2">训练参数</h4>
+                <div class="grid grid-cols-2 gap-2">
+                  <div class="flex justify-between text-xs p-2 rounded bg-surface-container/50">
+                    <span class="text-on-surface-variant">Epochs</span><span class="text-on-surface font-medium">300</span>
+                  </div>
+                  <div class="flex justify-between text-xs p-2 rounded bg-surface-container/50">
+                    <span class="text-on-surface-variant">Batch Size</span><span class="text-on-surface font-medium">16</span>
+                  </div>
+                  <div class="flex justify-between text-xs p-2 rounded bg-surface-container/50">
+                    <span class="text-on-surface-variant">学习率</span><span class="text-on-surface font-medium">0.01</span>
+                  </div>
+                  <div class="flex justify-between text-xs p-2 rounded bg-surface-container/50">
+                    <span class="text-on-surface-variant">优化器</span><span class="text-on-surface font-medium">SGD</span>
+                  </div>
+                  <div class="flex justify-between text-xs p-2 rounded bg-surface-container/50">
+                    <span class="text-on-surface-variant">图片尺寸</span><span class="text-on-surface font-medium">640</span>
+                  </div>
+                  <div class="flex justify-between text-xs p-2 rounded bg-surface-container/50">
+                    <span class="text-on-surface-variant">预训练</span><span class="text-on-surface font-medium">yolov8n.pt</span>
+                  </div>
+                </div>
+              </div>
+              <!-- 训练曲线 -->
+              <div>
+                <h4 class="text-sm font-semibold text-on-surface mb-2">训练曲线</h4>
+                <div class="grid grid-cols-2 gap-3">
+                  <!-- Loss曲线 -->
+                  <div class="bg-surface-container/30 rounded-lg p-3">
+                    <div class="text-xs text-on-surface-variant mb-2">Loss 趋势</div>
+                    <svg viewBox="0 0 200 80" class="w-full h-16">
+                      <defs>
+                        <linearGradient id="loss-fill-1" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stop-color="#FF6B8A" stop-opacity="0.3"/>
+                          <stop offset="100%" stop-color="#FF6B8A" stop-opacity="0"/>
+                        </linearGradient>
+                      </defs>
+                      <path d="M5,10 Q30,35 50,38 T95,52 T140,60 T195,65" fill="none" stroke="#FF6B8A" stroke-width="2" stroke-linecap="round"/>
+                      <path d="M5,10 Q30,35 50,38 T95,52 T140,60 T195,65 L195,80 L5,80 Z" fill="url(#loss-fill-1)"/>
+                      <text x="5" y="78" font-size="7" fill="#9AA7C7">0</text>
+                      <text x="185" y="78" font-size="7" fill="#9AA7C7">300</text>
+                    </svg>
+                  </div>
+                  <!-- mAP曲线 -->
+                  <div class="bg-surface-container/30 rounded-lg p-3">
+                    <div class="text-xs text-on-surface-variant mb-2">mAP 趋势</div>
+                    <svg viewBox="0 0 200 80" class="w-full h-16">
+                      <defs>
+                        <linearGradient id="map-fill-1" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stop-color="#62FAD3" stop-opacity="0.3"/>
+                          <stop offset="100%" stop-color="#62FAD3" stop-opacity="0"/>
+                        </linearGradient>
+                      </defs>
+                      <path d="M5,70 Q30,55 50,42 T95,25 T140,15 T195,8" fill="none" stroke="#62FAD3" stroke-width="2" stroke-linecap="round"/>
+                      <path d="M5,70 Q30,55 50,42 T95,25 T140,15 T195,8 L195,80 L5,80 Z" fill="url(#map-fill-1)"/>
+                      <text x="5" y="78" font-size="7" fill="#9AA7C7">0</text>
+                      <text x="185" y="78" font-size="7" fill="#9AA7C7">300</text>
+                    </svg>
+                  </div>
+                </div>
+              </div>
+              <!-- 模型文件信息 -->
+              <div>
+                <h4 class="text-sm font-semibold text-on-surface mb-2">模型文件</h4>
+                <div class="flex items-center gap-3 p-2.5 rounded-lg bg-surface-container/50">
+                  <i data-lucide="file-box" class="w-5 h-5 text-primary"></i>
+                  <div class="flex-1 min-w-0">
+                    <div class="text-xs font-medium text-on-surface truncate">vehicle_yolov8n_v2.1.pt</div>
+                    <div class="text-xs text-on-surface-variant">14.2MB · PyTorch · 2024-12-15 14:32</div>
+                  </div>
+                  <button class="text-xs text-primary hover:underline">导出ONNX</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 列表-模型2: 烟火识别-YOLOv5s -->
+        <div class="model-card glass rounded-xl cursor-pointer" data-arch="yolov5" data-name="烟火识别-YOLOv5s" data-map="0.876" data-id="2">
+          <div class="p-5">
+            <div class="flex items-start gap-3 mb-4">
+              <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-warning to-error flex items-center justify-center shrink-0">
+                <i data-lucide="flame" class="w-5 h-5 text-white"></i>
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-2">
+                  <h3 class="text-base font-semibold text-on-surface truncate">烟火识别-YOLOv5s</h3>
+                  <span class="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-primary/15 text-primary shrink-0">v1.3</span>
+                </div>
+                <div class="flex items-center gap-2 mt-1">
+                  <span class="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-warning/15 text-warning">YOLOv5</span>
+                </div>
+              </div>
+            </div>
+            <div class="mb-4">
+              <div class="flex items-baseline gap-2 mb-2">
+                <span class="text-xs text-on-surface-variant">mAP</span>
+                <span class="text-2xl font-bold map-glow">0.876</span>
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                <div class="text-center p-1.5 rounded bg-surface-container/50">
+                  <div class="text-xs text-on-surface-variant">精确率</div>
+                  <div class="text-sm font-semibold text-on-surface mt-0.5">0.85</div>
+                </div>
+                <div class="text-center p-1.5 rounded bg-surface-container/50">
+                  <div class="text-xs text-on-surface-variant">召回率</div>
+                  <div class="text-sm font-semibold text-on-surface mt-0.5">0.90</div>
+                </div>
+                <div class="text-center p-1.5 rounded bg-surface-container/50">
+                  <div class="text-xs text-on-surface-variant">F1</div>
+                  <div class="text-sm font-semibold text-on-surface mt-0.5">0.87</div>
+                </div>
+              </div>
+            </div>
+            <div class="space-y-1.5 mb-4">
+              <div class="flex items-center gap-2 text-xs text-on-surface-variant">
+                <i data-lucide="database" class="w-3.5 h-3.5"></i>
+                <span>训练集：FireSmoke-2024</span>
+              </div>
+              <div class="flex items-center justify-between text-xs text-on-surface-variant">
+                <div class="flex items-center gap-2">
+                  <i data-lucide="hard-drive" class="w-3.5 h-3.5"></i>
+                  <span>7.8MB</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <i data-lucide="calendar" class="w-3.5 h-3.5"></i>
+                  <span>2024-12-10</span>
+                </div>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 pt-3 border-t border-outline-variant/20">
+              <button id="btn-download-2" class="flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-surface-container hover:bg-surface-container-high text-on-surface transition-colors">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>下载
+              </button>
+              <button id="btn-deploy-2" class="flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium btn-gradient">
+                <i data-lucide="rocket" class="w-3.5 h-3.5"></i>部署
+              </button>
+              <a href="validation.html?model_id=2" id="btn-validate-2" class="flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-surface-container hover:bg-surface-container-high text-accent transition-colors">
+                <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>验证
+              </a>
+            </div>
+          </div>
+          <div class="detail-panel border-t border-outline-variant/20" id="detail-panel-2">
+            <div class="p-5 space-y-4">
+              <div>
+                <h4 class="text-sm font-semibold text-on-surface mb-2">训练参数</h4>
+                <div class="grid grid-cols-2 gap-2">
+                  <div class="flex justify-between text-xs p-2 rounded bg-surface-container/50">
+                    <span class="text-on-surface-variant">Epochs</span><span class="text-on-surface font-medium">200</span>
+                  </div>
+                  <div class="flex justify-between text-xs p-2 rounded bg-surface-container/50">
+                    <span class="text-on-surface-variant">Batch Size</span><span class="text-on-surface font-medium">32</span>
+                  </div>
+                  <div class="flex justify-between text-xs p-2 rounded bg-surface-container/50">
+                    <span class="text-on-surface-variant">学习率</span><span class="text-on-surface font-medium">0.005</span>
+                  </div>
+                  <div class="flex justify-between text-xs p-2 rounded bg-surface-container/50">
+                    <span class="text-on-surface-variant">优化器</span><span class="text-on-surface font-medium">Adam</span>
+                  </div>
+                  <div class="flex justify-between text-xs p-2 rounded bg-surface-container/50">
+                    <span class="text-on-surface-variant">图片尺寸</span><span class="text-on-surface font-medium">640</span>
+                  </div>
+                  <div class="flex justify-between text-xs p-2 rounded bg-surface-container/50">
+                    <span class="text-on-surface-variant">预训练</span><span class="text-on-surface font-medium">yolov5s.pt</span>
+                  </div>
+                </div>
+              </div>
+              <div>
+                <h4 class="text-sm font-semibold text-on-surface mb-2">训练曲线</h4>
+                <div class="grid grid-cols-2 gap-3">
+                  <div class="bg-surface-container/30 rounded-lg p-3">
+                    <div class="text-xs text-on-surface-variant mb-2">Loss 趋势</div>
+                    <svg viewBox="0 0 200 80" class="w-full h-16">
+                      <defs>
+                        <linearGradient id="loss-fill-2" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stop-color="#FF6B8A" stop-opacity="0.3"/>
+                          <stop offset="100%" stop-color="#FF6B8A" stop-opacity="0"/>
+                        </linearGradient>
+                      </defs>
+                      <path d="M5,8 Q35,30 55,40 T100,50 T150,58 T195,62" fill="none" stroke="#FF6B8A" stroke-width="2" stroke-linecap="round"/>
+                      <path d="M5,8 Q35,30 55,40 T100,50 T150,58 T195,62 L195,80 L5,80 Z" fill="url(#loss-fill-2)"/>
+                      <text x="5" y="78" font-size="7" fill="#9AA7C7">0</text>
+                      <text x="185" y="78" font-size="7" fill="#9AA7C7">200</text>
+                    </svg>
+                  </div>
+                  <div class="bg-surface-container/30 rounded-lg p-3">
+                    <div class="text-xs text-on-surface-variant mb-2">mAP 趋势</div>
+                    <svg viewBox="0 0 200 80" class="w-full h-16">
+                      <defs>
+                        <linearGradient id="map-fill-2" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stop-color="#62FAD3" stop-opacity="0.3"/>
+                          <stop offset="100%" stop-color="#62FAD3" stop-opacity="0"/>
+                        </linearGradient>
+                      </defs>
+                      <path d="M5,68 Q35,50 55,38 T100,22 T150,14 T195,10" fill="none" stroke="#62FAD3" stroke-width="2" stroke-linecap="round"/>
+                      <path d="M5,68 Q35,50 55,38 T100,22 T150,14 T195,10 L195,80 L5,80 Z" fill="url(#map-fill-2)"/>
+                      <text x="5" y="78" font-size="7" fill="#9AA7C7">0</text>
+                      <text x="185" y="78" font-size="7" fill="#9AA7C7">200</text>
+                    </svg>
+                  </div>
+                </div>
+              </div>
+              <div>
+                <h4 class="text-sm font-semibold text-on-surface mb-2">模型文件</h4>
+                <div class="flex items-center gap-3 p-2.5 rounded-lg bg-surface-container/50">
+                  <i data-lucide="file-box" class="w-5 h-5 text-primary"></i>
+                  <div class="flex-1 min-w-0">
+                    <div class="text-xs font-medium text-on-surface truncate">firesmoke_yolov5s_v1.3.pt</div>
+                    <div class="text-xs text-on-surface-variant">7.8MB · PyTorch · 2024-12-10 09:15</div>
+                  </div>
+                  <button class="text-xs text-primary hover:underline">导出ONNX</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 列表-模型3: 人员检测-YOLOv8m -->
+        <div class="model-card glass rounded-xl cursor-pointer" data-arch="yolov8" data-name="人员检测-YOLOv8m" data-map="0.901" data-id="3">
+          <div class="p-5">
+            <div class="flex items-start gap-3 mb-4">
+              <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-success to-accent flex items-center justify-center shrink-0">
+                <i data-lucide="user-check" class="w-5 h-5 text-white"></i>
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-2">
+                  <h3 class="text-base font-semibold text-on-surface truncate">人员检测-YOLOv8m</h3>
+                  <span class="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-primary/15 text-primary shrink-0">v3.0</span>
+                </div>
+                <div class="flex items-center gap-2 mt-1">
+                  <span class="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-accent/15 text-accent">YOLOv8</span>
+                </div>
+              </div>
+            </div>
+            <div class="mb-4">
+              <div class="flex items-baseline gap-2 mb-2">
+                <span class="text-xs text-on-surface-variant">mAP</span>
+                <span class="text-2xl font-bold map-glow">0.901</span>
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                <div class="text-center p-1.5 rounded bg-surface-container/50">
+                  <div class="text-xs text-on-surface-variant">精确率</div>
+                  <div class="text-sm font-semibold text-on-surface mt-0.5">0.89</div>
+                </div>
+                <div class="text-center p-1.5 rounded bg-surface-container/50">
+                  <div class="text-xs text-on-surface-variant">召回率</div>
+                  <div class="text-sm font-semibold text-on-surface mt-0.5">0.91</div>
+                </div>
+                <div class="text-center p-1.5 rounded bg-surface-container/50">
+                  <div class="text-xs text-on-surface-variant">F1</div>
+                  <div class="text-sm font-semibold text-on-surface mt-0.5">0.90</div>
+                </div>
+              </div>
+            </div>
+            <div class="space-y-1.5 mb-4">
+              <div class="flex items-center gap-2 text-xs text-on-surface-variant">
+                <i data-lucide="database" class="w-3.5 h-3.5"></i>
+                <span>训练集：CrowdHuman-v2</span>
+              </div>
+              <div class="flex items-center justify-between text-xs text-on-surface-variant">
+                <div class="flex items-center gap-2">
+                  <i data-lucide="hard-drive" class="w-3.5 h-3.5"></i>
+                  <span>25.6MB</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <i data-lucide="calendar" class="w-3.5 h-3.5"></i>
+                  <span>2024-12-08</span>
+                </div>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 pt-3 border-t border-outline-variant/20">
+              <button id="btn-download-3" class="flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-surface-container hover:bg-surface-container-high text-on-surface transition-colors">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>下载
+              </button>
+              <button id="btn-deploy-3" class="flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium btn-gradient">
+                <i data-lucide="rocket" class="w-3.5 h-3.5"></i>部署
+              </button>
+              <a href="validation.html?model_id=3" id="btn-validate-3" class="flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-surface-container hover:bg-surface-container-high text-accent transition-colors">
+                <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>验证
+              </a>
+            </div>
+          </div>
+          <div class="detail-panel border-t border-outline-variant/20" id="detail-panel-3">
+            <div class="p-5 space-y-4">
+              <div>
+                <h4 class="text-sm font-semibold text-on-surface mb-2">训练参数</h4>
+                <div class="grid grid-cols-2 gap-2">
+                  <div class="flex justify-between text-xs p-2 rounded bg-surface-container/50">
+                    <span class="text-on-surface-variant">Epochs</span><span class="text-on-surface font-medium">500</span>
+                  </div>
+                  <div class="flex justify-between text-xs p-2 rounded bg-surface-container/50">
+                    <span class="text-on-surface-variant">Batch Size</span><span class="text-on-surface font-medium">8</span>
+                  </div>
+                  <div class="flex justify-between text-xs p-2 rounded bg-surface-container/50">
+                    <span class="text-on-surface-variant">学习率</span><span class="text-on-surface font-medium">0.001</span>
+                  </div>
+                  <div class="flex justify-between text-xs p-2 rounded bg-surface-container/50">
+                    <span class="text-on-surface-variant">优化器</span><span class="text-on-surface font-medium">AdamW</span>
+                  </div>
+                  <div class="flex justify-between text-xs p-2 rounded bg-surface-container/50">
+                    <span class="text-on-surface-variant">图片尺寸</span><span class="text-on-surface font-medium">1280</span>
+                  </div>
+                  <div class="flex justify-between text-xs p-2 rounded bg-surface-container/50">
+                    <span class="text-on-surface-variant">预训练</span><span class="text-on-surface font-medium">yolov8m.pt</span>
+                  </div>
+                </div>
+              </div>
+              <div>
+                <h4 class="text-sm font-semibold text-on-surface mb-2">训练曲线</h4>
+                <div class="grid grid-cols-2 gap-3">
+                  <div class="bg-surface-container/30 rounded-lg p-3">
+                    <div class="text-xs text-on-surface-variant mb-2">Loss 趋势</div>
+                    <svg viewBox="0 0 200 80" class="w-full h-16">
+                      <defs>
+                        <linearGradient id="loss-fill-3" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stop-color="#FF6B8A" stop-opacity="0.3"/>
+                          <stop offset="100%" stop-color="#FF6B8A" stop-opacity="0"/>
+                        </linearGradient>
+                      </defs>
+                      <path d="M5,6 Q25,25 45,32 T85,45 T130,55 T195,60" fill="none" stroke="#FF6B8A" stroke-width="2" stroke-linecap="round"/>
+                      <path d="M5,6 Q25,25 45,32 T85,45 T130,55 T195,60 L195,80 L5,80 Z" fill="url(#loss-fill-3)"/>
+                      <text x="5" y="78" font-size="7" fill="#9AA7C7">0</text>
+                      <text x="182" y="78" font-size="7" fill="#9AA7C7">500</text>
+                    </svg>
+                  </div>
+                  <div class="bg-surface-container/30 rounded-lg p-3">
+                    <div class="text-xs text-on-surface-variant mb-2">mAP 趋势</div>
+                    <svg viewBox="0 0 200 80" class="w-full h-16">
+                      <defs>
+                        <linearGradient id="map-fill-3" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stop-color="#62FAD3" stop-opacity="0.3"/>
+                          <stop offset="100%" stop-color="#62FAD3" stop-opacity="0"/>
+                        </linearGradient>
+                      </defs>
+                      <path d="M5,72 Q25,55 45,40 T85,24 T130,14 T195,7" fill="none" stroke="#62FAD3" stroke-width="2" stroke-linecap="round"/>
+                      <path d="M5,72 Q25,55 45,40 T85,24 T130,14 T195,7 L195,80 L5,80 Z" fill="url(#map-fill-3)"/>
+                      <text x="5" y="78" font-size="7" fill="#9AA7C7">0</text>
+                      <text x="182" y="78" font-size="7" fill="#9AA7C7">500</text>
+                    </svg>
+                  </div>
+                </div>
+              </div>
+              <div>
+                <h4 class="text-sm font-semibold text-on-surface mb-2">模型文件</h4>
+                <div class="flex items-center gap-3 p-2.5 rounded-lg bg-surface-container/50">
+                  <i data-lucide="file-box" class="w-5 h-5 text-primary"></i>
+                  <div class="flex-1 min-w-0">
+                    <div class="text-xs font-medium text-on-surface truncate">person_yolov8m_v3.0.pt</div>
+                    <div class="text-xs text-on-surface-variant">25.6MB · PyTorch · 2024-12-08 16:45</div>
+                  </div>
+                  <button class="text-xs text-primary hover:underline">导出ONNX</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 列表-模型4: 安全帽检测-YOLOv5m -->
+        <div class="model-card glass rounded-xl cursor-pointer" data-arch="yolov5" data-name="安全帽检测-YOLOv5m" data-map="0.945" data-id="4">
+          <div class="p-5">
+            <div class="flex items-start gap-3 mb-4">
+              <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-primary to-warning flex items-center justify-center shrink-0">
+                <i data-lucide="hard-hat" class="w-5 h-5 text-white"></i>
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-2">
+                  <h3 class="text-base font-semibold text-on-surface truncate">安全帽检测-YOLOv5m</h3>
+                  <span class="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-primary/15 text-primary shrink-0">v1.7</span>
+                </div>
+                <div class="flex items-center gap-2 mt-1">
+                  <span class="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-warning/15 text-warning">YOLOv5</span>
+                </div>
+              </div>
+            </div>
+            <div class="mb-4">
+              <div class="flex items-baseline gap-2 mb-2">
+                <span class="text-xs text-on-surface-variant">mAP</span>
+                <span class="text-2xl font-bold map-glow">0.945</span>
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                <div class="text-center p-1.5 rounded bg-surface-container/50">
+                  <div class="text-xs text-on-surface-variant">精确率</div>
+                  <div class="text-sm font-semibold text-on-surface mt-0.5">0.93</div>
+                </div>
+                <div class="text-center p-1.5 rounded bg-surface-container/50">
+                  <div class="text-xs text-on-surface-variant">召回率</div>
+                  <div class="text-sm font-semibold text-on-surface mt-0.5">0.92</div>
+                </div>
+                <div class="text-center p-1.5 rounded bg-surface-container/50">
+                  <div class="text-xs text-on-surface-variant">F1</div>
+                  <div class="text-sm font-semibold text-on-surface mt-0.5">0.92</div>
+                </div>
+              </div>
+            </div>
+            <div class="space-y-1.5 mb-4">
+              <div class="flex items-center gap-2 text-xs text-on-surface-variant">
+                <i data-lucide="database" class="w-3.5 h-3.5"></i>
+                <span>训练集：SafetyHelmet-Pro</span>
+              </div>
+              <div class="flex items-center justify-between text-xs text-on-surface-variant">
+                <div class="flex items-center gap-2">
+                  <i data-lucide="hard-drive" class="w-3.5 h-3.5"></i>
+                  <span>21.3MB</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <i data-lucide="calendar" class="w-3.5 h-3.5"></i>
+                  <span>2024-12-05</span>
+                </div>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 pt-3 border-t border-outline-variant/20">
+              <button id="btn-download-4" class="flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-surface-container hover:bg-surface-container-high text-on-surface transition-colors">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>下载
+              </button>
+              <button id="btn-deploy-4" class="flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium btn-gradient">
+                <i data-lucide="rocket" class="w-3.5 h-3.5"></i>部署
+              </button>
+              <a href="validation.html?model_id=4" id="btn-validate-4" class="flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-surface-container hover:bg-surface-container-high text-accent transition-colors">
+                <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>验证
+              </a>
+            </div>
+          </div>
+          <div class="detail-panel border-t border-outline-variant/20" id="detail-panel-4">
+            <div class="p-5 space-y-4">
+              <div>
+                <h4 class="text-sm font-semibold text-on-surface mb-2">训练参数</h4>
+                <div class="grid grid-cols-2 gap-2">
+                  <div class="flex justify-between text-xs p-2 rounded bg-surface-container/50">
+                    <span class="text-on-surface-variant">Epochs</span><span class="text-on-surface font-medium">250</span>
+                  </div>
+                  <div class="flex justify-between text-xs p-2 rounded bg-surface-container/50">
+                    <span class="text-on-surface-variant">Batch Size</span><span class="text-on-surface font-medium">16</span>
+                  </div>
+                  <div class="flex justify-between text-xs p-2 rounded bg-surface-container/50">
+                    <span class="text-on-surface-variant">学习率</span><span class="text-on-surface font-medium">0.01</span>
+                  </div>
+                  <div class="flex justify-between text-xs p-2 rounded bg-surface-container/50">
+                    <span class="text-on-surface-variant">优化器</span><span class="text-on-surface font-medium">SGD</span>
+                  </div>
+                  <div class="flex justify-between text-xs p-2 rounded bg-surface-container/50">
+                    <span class="text-on-surface-variant">图片尺寸</span><span class="text-on-surface font-medium">640</span>
+                  </div>
+                  <div class="flex justify-between text-xs p-2 rounded bg-surface-container/50">
+                    <span class="text-on-surface-variant">预训练</span><span class="text-on-surface font-medium">yolov5m.pt</span>
+                  </div>
+                </div>
+              </div>
+              <div>
+                <h4 class="text-sm font-semibold text-on-surface mb-2">训练曲线</h4>
+                <div class="grid grid-cols-2 gap-3">
+                  <div class="bg-surface-container/30 rounded-lg p-3">
+                    <div class="text-xs text-on-surface-variant mb-2">Loss 趋势</div>
+                    <svg viewBox="0 0 200 80" class="w-full h-16">
+                      <defs>
+                        <linearGradient id="loss-fill-4" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stop-color="#FF6B8A" stop-opacity="0.3"/>
+                          <stop offset="100%" stop-color="#FF6B8A" stop-opacity="0"/>
+                        </linearGradient>
+                      </defs>
+                      <path d="M5,12 Q30,28 50,35 T95,48 T145,58 T195,64" fill="none" stroke="#FF6B8A" stroke-width="2" stroke-linecap="round"/>
+                      <path d="M5,12 Q30,28 50,35 T95,48 T145,58 T195,64 L195,80 L5,80 Z" fill="url(#loss-fill-4)"/>
+                      <text x="5" y="78" font-size="7" fill="#9AA7C7">0</text>
+                      <text x="180" y="78" font-size="7" fill="#9AA7C7">250</text>
+                    </svg>
+                  </div>
+                  <div class="bg-surface-container/30 rounded-lg p-3">
+                    <div class="text-xs text-on-surface-variant mb-2">mAP 趋势</div>
+                    <svg viewBox="0 0 200 80" class="w-full h-16">
+                      <defs>
+                        <linearGradient id="map-fill-4" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stop-color="#62FAD3" stop-opacity="0.3"/>
+                          <stop offset="100%" stop-color="#62FAD3" stop-opacity="0"/>
+                        </linearGradient>
+                      </defs>
+                      <path d="M5,70 Q30,48 50,35 T95,18 T145,10 T195,5" fill="none" stroke="#62FAD3" stroke-width="2" stroke-linecap="round"/>
+                      <path d="M5,70 Q30,48 50,35 T95,18 T145,10 T195,5 L195,80 L5,80 Z" fill="url(#map-fill-4)"/>
+                      <text x="5" y="78" font-size="7" fill="#9AA7C7">0</text>
+                      <text x="180" y="78" font-size="7" fill="#9AA7C7">250</text>
+                    </svg>
+                  </div>
+                </div>
+              </div>
+              <div>
+                <h4 class="text-sm font-semibold text-on-surface mb-2">模型文件</h4>
+                <div class="flex items-center gap-3 p-2.5 rounded-lg bg-surface-container/50">
+                  <i data-lucide="file-box" class="w-5 h-5 text-primary"></i>
+                  <div class="flex-1 min-w-0">
+                    <div class="text-xs font-medium text-on-surface truncate">helmet_yolov5m_v1.7.pt</div>
+                    <div class="text-xs text-on-surface-variant">21.3MB · PyTorch · 2024-12-05 11:20</div>
+                  </div>
+                  <button class="text-xs text-primary hover:underline">导出ONNX</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 列表-模型5: 缺陷检测-ResNet50 -->
+        <div class="model-card glass rounded-xl cursor-pointer" data-arch="resnet" data-name="缺陷检测-ResNet50" data-map="0.812" data-id="5">
+          <div class="p-5">
+            <div class="flex items-start gap-3 mb-4">
+              <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-accent to-success flex items-center justify-center shrink-0">
+                <i data-lucide="scan-line" class="w-5 h-5 text-white"></i>
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-2">
+                  <h3 class="text-base font-semibold text-on-surface truncate">缺陷检测-ResNet50</h3>
+                  <span class="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-primary/15 text-primary shrink-0">v2.0</span>
+                </div>
+                <div class="flex items-center gap-2 mt-1">
+                  <span class="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-success/15 text-success">ResNet</span>
+                </div>
+              </div>
+            </div>
+            <div class="mb-4">
+              <div class="flex items-baseline gap-2 mb-2">
+                <span class="text-xs text-on-surface-variant">mAP</span>
+                <span class="text-2xl font-bold map-glow">0.812</span>
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                <div class="text-center p-1.5 rounded bg-surface-container/50">
+                  <div class="text-xs text-on-surface-variant">精确率</div>
+                  <div class="text-sm font-semibold text-on-surface mt-0.5">0.83</div>
+                </div>
+                <div class="text-center p-1.5 rounded bg-surface-container/50">
+                  <div class="text-xs text-on-surface-variant">召回率</div>
+                  <div class="text-sm font-semibold text-on-surface mt-0.5">0.79</div>
+                </div>
+                <div class="text-center p-1.5 rounded bg-surface-container/50">
+                  <div class="text-xs text-on-surface-variant">F1</div>
+                  <div class="text-sm font-semibold text-on-surface mt-0.5">0.81</div>
+                </div>
+              </div>
+            </div>
+            <div class="space-y-1.5 mb-4">
+              <div class="flex items-center gap-2 text-xs text-on-surface-variant">
+                <i data-lucide="database" class="w-3.5 h-3.5"></i>
+                <span>训练集：DefectMNIST-v3</span>
+              </div>
+              <div class="flex items-center justify-between text-xs text-on-surface-variant">
+                <div class="flex items-center gap-2">
+                  <i data-lucide="hard-drive" class="w-3.5 h-3.5"></i>
+                  <span>97.8MB</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <i data-lucide="calendar" class="w-3.5 h-3.5"></i>
+                  <span>2024-11-28</span>
+                </div>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 pt-3 border-t border-outline-variant/20">
+              <button id="btn-download-5" class="flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-surface-container hover:bg-surface-container-high text-on-surface transition-colors">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>下载
+              </button>
+              <button id="btn-deploy-5" class="flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium btn-gradient">
+                <i data-lucide="rocket" class="w-3.5 h-3.5"></i>部署
+              </button>
+              <a href="validation.html?model_id=5" id="btn-validate-5" class="flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-surface-container hover:bg-surface-container-high text-accent transition-colors">
+                <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>验证
+              </a>
+            </div>
+          </div>
+          <div class="detail-panel border-t border-outline-variant/20" id="detail-panel-5">
+            <div class="p-5 space-y-4">
+              <div>
+                <h4 class="text-sm font-semibold text-on-surface mb-2">训练参数</h4>
+                <div class="grid grid-cols-2 gap-2">
+                  <div class="flex justify-between text-xs p-2 rounded bg-surface-container/50">
+                    <span class="text-on-surface-variant">Epochs</span><span class="text-on-surface font-medium">150</span>
+                  </div>
+                  <div class="flex justify-between text-xs p-2 rounded bg-surface-container/50">
+                    <span class="text-on-surface-variant">Batch Size</span><span class="text-on-surface font-medium">64</span>
+                  </div>
+                  <div class="flex justify-between text-xs p-2 rounded bg-surface-container/50">
+                    <span class="text-on-surface-variant">学习率</span><span class="text-on-surface font-medium">0.001</span>
+                  </div>
+                  <div class="flex justify-between text-xs p-2 rounded bg-surface-container/50">
+                    <span class="text-on-surface-variant">优化器</span><span class="text-on-surface font-medium">Adam</span>
+                  </div>
+                  <div class="flex justify-between text-xs p-2 rounded bg-surface-container/50">
+                    <span class="text-on-surface-variant">图片尺寸</span><span class="text-on-surface font-medium">224</span>
+                  </div>
+                  <div class="flex justify-between text-xs p-2 rounded bg-surface-container/50">
+                    <span class="text-on-surface-variant">预训练</span><span class="text-on-surface font-medium">resnet50.pt</span>
+                  </div>
+                </div>
+              </div>
+              <div>
+                <h4 class="text-sm font-semibold text-on-surface mb-2">训练曲线</h4>
+                <div class="grid grid-cols-2 gap-3">
+                  <div class="bg-surface-container/30 rounded-lg p-3">
+                    <div class="text-xs text-on-surface-variant mb-2">Loss 趋势</div>
+                    <svg viewBox="0 0 200 80" class="w-full h-16">
+                      <defs>
+                        <linearGradient id="loss-fill-5" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stop-color="#FF6B8A" stop-opacity="0.3"/>
+                          <stop offset="100%" stop-color="#FF6B8A" stop-opacity="0"/>
+                        </linearGradient>
+                      </defs>
+                      <path d="M5,10 Q40,32 60,42 T110,55 T160,62 T195,66" fill="none" stroke="#FF6B8A" stroke-width="2" stroke-linecap="round"/>
+                      <path d="M5,10 Q40,32 60,42 T110,55 T160,62 T195,66 L195,80 L5,80 Z" fill="url(#loss-fill-5)"/>
+                      <text x="5" y="78" font-size="7" fill="#9AA7C7">0</text>
+                      <text x="183" y="78" font-size="7" fill="#9AA7C7">150</text>
+                    </svg>
+                  </div>
+                  <div class="bg-surface-container/30 rounded-lg p-3">
+                    <div class="text-xs text-on-surface-variant mb-2">mAP 趋势</div>
+                    <svg viewBox="0 0 200 80" class="w-full h-16">
+                      <defs>
+                        <linearGradient id="map-fill-5" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stop-color="#62FAD3" stop-opacity="0.3"/>
+                          <stop offset="100%" stop-color="#62FAD3" stop-opacity="0"/>
+                        </linearGradient>
+                      </defs>
+                      <path d="M5,68 Q40,48 60,38 T110,22 T160,14 T195,10" fill="none" stroke="#62FAD3" stroke-width="2" stroke-linecap="round"/>
+                      <path d="M5,68 Q40,48 60,38 T110,22 T160,14 T195,10 L195,80 L5,80 Z" fill="url(#map-fill-5)"/>
+                      <text x="5" y="78" font-size="7" fill="#9AA7C7">0</text>
+                      <text x="183" y="78" font-size="7" fill="#9AA7C7">150</text>
+                    </svg>
+                  </div>
+                </div>
+              </div>
+              <div>
+                <h4 class="text-sm font-semibold text-on-surface mb-2">模型文件</h4>
+                <div class="flex items-center gap-3 p-2.5 rounded-lg bg-surface-container/50">
+                  <i data-lucide="file-box" class="w-5 h-5 text-primary"></i>
+                  <div class="flex-1 min-w-0">
+                    <div class="text-xs font-medium text-on-surface truncate">defect_resnet50_v2.0.pt</div>
+                    <div class="text-xs text-on-surface-variant">97.8MB · PyTorch · 2024-11-28 08:30</div>
+                  </div>
+                  <button class="text-xs text-primary hover:underline">导出ONNX</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 列表-模型6: PPE检测-YOLOv8l -->
+        <div class="model-card glass rounded-xl cursor-pointer" data-arch="yolov8" data-name="PPE检测-YOLOv8l" data-map="0.934" data-id="6">
+          <div class="p-5">
+            <div class="flex items-start gap-3 mb-4">
+              <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-error to-primary flex items-center justify-center shrink-0">
+                <i data-lucide="shield-alert" class="w-5 h-5 text-white"></i>
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-2">
+                  <h3 class="text-base font-semibold text-on-surface truncate">PPE检测-YOLOv8l</h3>
+                  <span class="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-primary/15 text-primary shrink-0">v1.1</span>
+                </div>
+                <div class="flex items-center gap-2 mt-1">
+                  <span class="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-accent/15 text-accent">YOLOv8</span>
+                </div>
+              </div>
+            </div>
+            <div class="mb-4">
+              <div class="flex items-baseline gap-2 mb-2">
+                <span class="text-xs text-on-surface-variant">mAP</span>
+                <span class="text-2xl font-bold map-glow">0.934</span>
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                <div class="text-center p-1.5 rounded bg-surface-container/50">
+                  <div class="text-xs text-on-surface-variant">精确率</div>
+                  <div class="text-sm font-semibold text-on-surface mt-0.5">0.92</div>
+                </div>
+                <div class="text-center p-1.5 rounded bg-surface-container/50">
+                  <div class="text-xs text-on-surface-variant">召回率</div>
+                  <div class="text-sm font-semibold text-on-surface mt-0.5">0.95</div>
+                </div>
+                <div class="text-center p-1.5 rounded bg-surface-container/50">
+                  <div class="text-xs text-on-surface-variant">F1</div>
+                  <div class="text-sm font-semibold text-on-surface mt-0.5">0.93</div>
+                </div>
+              </div>
+            </div>
+            <div class="space-y-1.5 mb-4">
+              <div class="flex items-center gap-2 text-xs text-on-surface-variant">
+                <i data-lucide="database" class="w-3.5 h-3.5"></i>
+                <span>训练集：PPE-Comprehensive-2024</span>
+              </div>
+              <div class="flex items-center justify-between text-xs text-on-surface-variant">
+                <div class="flex items-center gap-2">
+                  <i data-lucide="hard-drive" class="w-3.5 h-3.5"></i>
+                  <span>43.5MB</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <i data-lucide="calendar" class="w-3.5 h-3.5"></i>
+                  <span>2024-12-01</span>
+                </div>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 pt-3 border-t border-outline-variant/20">
+              <button id="btn-download-6" class="flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-surface-container hover:bg-surface-container-high text-on-surface transition-colors">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>下载
+              </button>
+              <button id="btn-deploy-6" class="flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium btn-gradient">
+                <i data-lucide="rocket" class="w-3.5 h-3.5"></i>部署
+              </button>
+              <a href="validation.html?model_id=6" id="btn-validate-6" class="flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-surface-container hover:bg-surface-container-high text-accent transition-colors">
+                <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>验证
+              </a>
+            </div>
+          </div>
+          <div class="detail-panel border-t border-outline-variant/20" id="detail-panel-6">
+            <div class="p-5 space-y-4">
+              <div>
+                <h4 class="text-sm font-semibold text-on-surface mb-2">训练参数</h4>
+                <div class="grid grid-cols-2 gap-2">
+                  <div class="flex justify-between text-xs p-2 rounded bg-surface-container/50">
+                    <span class="text-on-surface-variant">Epochs</span><span class="text-on-surface font-medium">400</span>
+                  </div>
+                  <div class="flex justify-between text-xs p-2 rounded bg-surface-container/50">
+                    <span class="text-on-surface-variant">Batch Size</span><span class="text-on-surface font-medium">4</span>
+                  </div>
+                  <div class="flex justify-between text-xs p-2 rounded bg-surface-container/50">
+                    <span class="text-on-surface-variant">学习率</span><span class="text-on-surface font-medium">0.002</span>
+                  </div>
+                  <div class="flex justify-between text-xs p-2 rounded bg-surface-container/50">
+                    <span class="text-on-surface-variant">优化器</span><span class="text-on-surface font-medium">AdamW</span>
+                  </div>
+                  <div class="flex justify-between text-xs p-2 rounded bg-surface-container/50">
+                    <span class="text-on-surface-variant">图片尺寸</span><span class="text-on-surface font-medium">1280</span>
+                  </div>
+                  <div class="flex justify-between text-xs p-2 rounded bg-surface-container/50">
+                    <span class="text-on-surface-variant">预训练</span><span class="text-on-surface font-medium">yolov8l.pt</span>
+                  </div>
+                </div>
+              </div>
+              <div>
+                <h4 class="text-sm font-semibold text-on-surface mb-2">训练曲线</h4>
+                <div class="grid grid-cols-2 gap-3">
+                  <div class="bg-surface-container/30 rounded-lg p-3">
+                    <div class="text-xs text-on-surface-variant mb-2">Loss 趋势</div>
+                    <svg viewBox="0 0 200 80" class="w-full h-16">
+                      <defs>
+                        <linearGradient id="loss-fill-6" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stop-color="#FF6B8A" stop-opacity="0.3"/>
+                          <stop offset="100%" stop-color="#FF6B8A" stop-opacity="0"/>
+                        </linearGradient>
+                      </defs>
+                      <path d="M5,5 Q20,22 40,30 T80,44 T130,56 T195,62" fill="none" stroke="#FF6B8A" stroke-width="2" stroke-linecap="round"/>
+                      <path d="M5,5 Q20,22 40,30 T80,44 T130,56 T195,62 L195,80 L5,80 Z" fill="url(#loss-fill-6)"/>
+                      <text x="5" y="78" font-size="7" fill="#9AA7C7">0</text>
+                      <text x="183" y="78" font-size="7" fill="#9AA7C7">400</text>
+                    </svg>
+                  </div>
+                  <div class="bg-surface-container/30 rounded-lg p-3">
+                    <div class="text-xs text-on-surface-variant mb-2">mAP 趋势</div>
+                    <svg viewBox="0 0 200 80" class="w-full h-16">
+                      <defs>
+                        <linearGradient id="map-fill-6" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stop-color="#62FAD3" stop-opacity="0.3"/>
+                          <stop offset="100%" stop-color="#62FAD3" stop-opacity="0"/>
+                        </linearGradient>
+                      </defs>
+                      <path d="M5,72 Q20,52 40,38 T80,20 T130,10 T195,6" fill="none" stroke="#62FAD3" stroke-width="2" stroke-linecap="round"/>
+                      <path d="M5,72 Q20,52 40,38 T80,20 T130,10 T195,6 L195,80 L5,80 Z" fill="url(#map-fill-6)"/>
+                      <text x="5" y="78" font-size="7" fill="#9AA7C7">0</text>
+                      <text x="183" y="78" font-size="7" fill="#9AA7C7">400</text>
+                    </svg>
+                  </div>
+                </div>
+              </div>
+              <div>
+                <h4 class="text-sm font-semibold text-on-surface mb-2">模型文件</h4>
+                <div class="flex items-center gap-3 p-2.5 rounded-lg bg-surface-container/50">
+                  <i data-lucide="file-box" class="w-5 h-5 text-primary"></i>
+                  <div class="flex-1 min-w-0">
+                    <div class="text-xs font-medium text-on-surface truncate">ppe_yolov8l_v1.1.pt</div>
+                    <div class="text-xs text-on-surface-variant">43.5MB · PyTorch · 2024-12-01 20:10</div>
+                  </div>
+                  <button class="text-xs text-primary hover:underline">导出ONNX</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+      <!-- /模型卡片网格 -->
+
+    </main>
+    <!-- @main-content:end -->
+  </div>
+
+  <script>
+    $(function () {
+
+      // === 架构筛选 ===
+      $('#arch-filter').on('click', '.arch-filter-btn', function () {
+        // 切换按钮激活态
+        $('.arch-filter-btn').removeClass('bg-primary/15 text-primary').addClass('text-on-surface-variant');
+        $(this).removeClass('text-on-surface-variant').addClass('bg-primary/15 text-primary');
+        var arch = $(this).data('arch');
+        // 显示/隐藏卡片
+        $('.model-card').each(function () {
+          var cardArch = $(this).data('arch');
+          if (arch === 'all' || cardArch === arch) {
+            $(this).show();
+          } else {
+            $(this).hide();
+            // 折叠已展开的详情面板
+            $(this).find('.detail-panel').removeClass('expanded');
+          }
+        });
+      });
+
+      // === 排序切换 ===
+      $('#sort-group').on('click', '.sort-btn', function () {
+        $('.sort-btn').removeClass('bg-primary/15 text-primary').addClass('text-on-surface-variant');
+        $(this).removeClass('text-on-surface-variant').addClass('bg-primary/15 text-primary');
+        var sortType = $(this).data('sort');
+        var $grid = $('#model-grid');
+        var $cards = $grid.children('.model-card').get();
+        $cards.sort(function (a, b) {
+          if (sortType === 'performance') {
+            return parseFloat($(b).data('map')) - parseFloat($(a).data('map'));
+          } else {
+            // 最新的已按DOM顺序排列
+            return 0;
+          }
+        });
+        $.each($cards, function (idx, card) {
+          $grid.append(card);
+        });
+      });
+
+      // === 搜索过滤 ===
+      $('#search-input').on('input', function () {
+        var keyword = $(this).val().toLowerCase().trim();
+        $('.model-card').each(function () {
+          var name = ($(this).data('name') || '').toLowerCase();
+          if (keyword === '' || name.indexOf(keyword) !== -1) {
+            $(this).show();
+          } else {
+            $(this).hide();
+            $(this).find('.detail-panel').removeClass('expanded');
+          }
+        });
+      });
+
+      // === 模型卡片点击展开详情面板 ===
+      $('.model-card').on('click', function (e) {
+        // 忽略按钮、链接的点击
+        if ($(e.target).closest('button, a').length) return;
+        var id = $(this).data('id');
+        var $panel = $('#detail-panel-' + id);
+        // 如果当前已展开，则折叠
+        if ($panel.hasClass('expanded')) {
+          $panel.removeClass('expanded');
+          return;
+        }
+        // 折叠所有其他面板
+        $('.detail-panel').removeClass('expanded');
+        // 展开当前面板
+        $panel.addClass('expanded');
+        // 重新渲染图标（详情面板中可能有新图标）
+        setTimeout(function () { lucide.createIcons(); }, 50);
+      });
+
+      // === 下载按钮 ===
+      // 下载按钮 - 点击后应实现模型文件下载：
+      // 1. 弹出确认对话框，显示文件名和大小
+      // 2. 用户确认后触发浏览器下载
+      // 3. 下载进度条展示
+      $('.model-card').on('click', '[id^="btn-download-"]', function (e) {
+        e.stopPropagation();
+        var modelId = $(this).attr('id').replace('btn-download-', '');
+        console.log('下载模型 ID:', modelId, '— 需要调用后端接口获取模型文件下载链接');
+      });
+
+      // === 部署按钮 ===
+      // 部署按钮 - 点击后应实现模型部署：
+      // 1. 弹出部署配置弹窗（选择部署环境：边缘设备/云端/API服务）
+      // 2. 配置推理参数（置信度阈值、NMS阈值等）
+      // 3. 确认后创建部署任务，跳转到部署管理页面
+      $('.model-card').on('click', '[id^="btn-deploy-"]', function (e) {
+        e.stopPropagation();
+        var modelId = $(this).attr('id').replace('btn-deploy-', '');
+        console.log('部署模型 ID:', modelId, '— 需要弹出部署配置弹窗');
+      });
+
+      // === 导出ONNX按钮 ===
+      // 导出ONNX按钮 - 点击后应实现模型格式转换：
+      // 1. 弹出确认弹窗，显示目标格式和预计耗时
+      // 2. 确认后调用后端转换接口
+      // 3. 转换完成后自动下载ONNX文件
+      $('.detail-panel').on('click', 'button', function (e) {
+        e.stopPropagation();
+        console.log('导出ONNX — 需要调用模型转换接口');
+      });
+
+    });
+  </script>
+
+  <script>lucide.createIcons();</script>
+</body>
+
+</html>

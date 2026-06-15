@@ -1,0 +1,1168 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <link href="https://lf-code-agent.coze.cn/obj/x-ai-cn/fonts/google/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/jquery/jquery-3.7.1.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/lucide/lucide-1.11.0.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/tailwindcss/tailwindcss-browser-4.2.4.min.js"></script>
+
+  <style type="text/tailwindcss">
+    @theme {
+      /* === 品牌色 === */
+      --color-primary:              #7C5CFF;
+      --color-primary-container:    #9B82FF;
+      --color-on-primary:           #ffffff;
+      /* === 背景 / 表面 === */
+      --color-background:                 #070A14;
+      --color-surface-container-lowest:   #0C1022;
+      --color-surface:                    #111528;
+      --color-surface-container:          #181D35;
+      --color-surface-container-high:     #1E2442;
+      --color-surface-container-highest:  #252C4F;
+      /* === 文字 === */
+      --color-on-surface:           #F7FAFF;
+      --color-on-surface-variant:   #9AA7C7;
+      /* === 功能色 === */
+      --color-success:  #62FAD3;
+      --color-error:    #FF6B8A;
+      --color-warning:  #FFD166;
+      /* === 边框 === */
+      --color-outline:          rgba(255,255,255,0.15);
+      --color-outline-variant:  rgba(255,255,255,0.08);
+      /* === 强调色 === */
+      --color-accent: #69E7FF;
+      /* === 圆角 === */
+      --radius-sm:   0.375rem;
+      --radius-md:   0.5rem;
+      --radius-lg:   0.75rem;
+      --radius-xl:   1rem;
+      --radius-2xl:  1.25rem;
+      --radius-full: 9999px;
+      /* === 阴影 === */
+      --shadow-card:   0 2px 12px rgba(0,0,0,0.4);
+      --shadow-float:  0 10px 30px rgba(0,0,0,0.5);
+      --shadow-dialog: 0 25px 60px rgba(0,0,0,0.6);
+      /* === 霓虹发光 === */
+      --shadow-glow-primary: 0 0 20px rgba(124,92,255,0.3);
+      --shadow-glow-accent:  0 0 20px rgba(105,231,255,0.3);
+      --shadow-glow-success: 0 0 16px rgba(98,250,211,0.25);
+      /* === 字体 === */
+      --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+    }
+  </style>
+
+  <style>
+    /* 毛玻璃效果 */
+    .glass {
+      background: rgba(255,255,255,0.06);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    .glass-strong {
+      background: rgba(255,255,255,0.1);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+    /* 霓虹发光文字 */
+    .text-glow-primary { text-shadow: 0 0 12px rgba(124,92,255,0.5); }
+    .text-glow-accent { text-shadow: 0 0 12px rgba(105,231,255,0.5); }
+    .text-glow-success { text-shadow: 0 0 12px rgba(98,250,211,0.5); }
+    /* 状态呼吸灯 */
+    @keyframes pulse-glow {
+      0%, 100% { opacity: 1; box-shadow: 0 0 6px currentColor; }
+      50% { opacity: 0.5; box-shadow: 0 0 2px currentColor; }
+    }
+    .animate-pulse-glow { animation: pulse-glow 2s ease-in-out infinite; }
+    /* 渐变按钮 */
+    .btn-gradient {
+      background: linear-gradient(135deg, #7C5CFF 0%, #69E7FF 100%);
+      color: #fff;
+      font-weight: 600;
+      transition: all 0.2s;
+    }
+    .btn-gradient:hover {
+      box-shadow: 0 0 24px rgba(124,92,255,0.4);
+      transform: translateY(-1px);
+    }
+    /* 侧边栏激活态 */
+    .nav-active {
+      background: rgba(124,92,255,0.15);
+      color: #7C5CFF;
+      border-left: 2px solid #7C5CFF;
+    }
+    /* 滚动条 */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.2); }
+
+    /* 执行中状态蓝色脉冲 */
+    @keyframes status-pulse {
+      0%, 100% { opacity: 1; box-shadow: 0 0 8px rgba(105,231,255,0.6); }
+      50% { opacity: 0.6; box-shadow: 0 0 3px rgba(105,231,255,0.3); }
+    }
+    .status-running {
+      animation: status-pulse 2s ease-in-out infinite;
+    }
+    /* 统计卡片发光 */
+    .stat-card-glow {
+      position: relative;
+      overflow: hidden;
+    }
+    .stat-card-glow::after {
+      content: '';
+      position: absolute;
+      top: -50%;
+      left: -50%;
+      width: 200%;
+      height: 200%;
+      background: radial-gradient(circle, var(--glow-color) 0%, transparent 70%);
+      opacity: 0.08;
+      pointer-events: none;
+    }
+    /* ERROR 日志红色发光 */
+    .log-error-glow {
+      text-shadow: 0 0 8px rgba(255,107,138,0.6);
+    }
+    /* 进度条动画 */
+    .progress-bar-fill {
+      transition: width 0.6s ease;
+    }
+    /* 节点连线 */
+    .node-connector {
+      position: relative;
+    }
+    .node-connector::before {
+      content: '';
+      position: absolute;
+      left: 50%;
+      top: -12px;
+      width: 2px;
+      height: 12px;
+      background: rgba(124,92,255,0.3);
+    }
+    .node-connector:first-child::before {
+      display: none;
+    }
+    /* 详情面板展开动画 */
+    .detail-panel {
+      max-height: 0;
+      overflow: hidden;
+      transition: max-height 0.4s ease, opacity 0.3s ease;
+      opacity: 0;
+    }
+    .detail-panel.expanded {
+      max-height: 1200px;
+      opacity: 1;
+    }
+  </style>
+
+  <!-- 图片兜底 -->
+  <script>
+    document.addEventListener('error', function (e) {
+      const img = e.target;
+      if (img.tagName !== 'IMG' || img.dataset.fallback) return;
+      img.dataset.fallback = '1';
+      const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const cat = img.getAttribute('data-category') || '其他';
+      const alt = img.getAttribute('alt') || '';
+      const label = esc(alt.length > 8 ? alt.slice(0, 8) + '…' : alt);
+      const icons = { '人物': '👤', '自然风景': '🏞', '动物': '🐾', '建筑城市': '🏙', '运动体育': '⚽', '交通工具': '🚗', '食物': '🍽', '服饰时尚': '👗', '商业科技': '💼', '游戏娱乐': '🎮', '艺术': '🎨', '其他': '🖼' };
+      const icon = icons[cat] || '🖼';
+      const w = img.width || 400, h = img.height || 300;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="%23111528"/><text x="50%" y="45%" text-anchor="middle" font-size="${Math.min(w, h) * 0.18}" dominant-baseline="central">${icon}</text><text x="50%" y="68%" text-anchor="middle" font-size="${Math.min(w, h) * 0.07}" fill="%239AA7C7" font-family="system-ui,sans-serif" dominant-baseline="central">${label}</text></svg>`;
+      img.src = 'data:image/svg+xml,' + svg;
+    }, true);
+  </script>
+</head>
+
+<body class="bg-background text-on-surface font-sans min-h-screen">
+
+  <!-- @nav:start 导航组件 -->
+  <!-- 顶部导航栏 -->
+  <header class="sticky top-0 z-50 h-14 flex items-center justify-between px-5 glass-strong">
+    <div class="flex items-center gap-3">
+      <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-primary to-accent flex items-center justify-center">
+        <i data-lucide="brain" class="w-4 h-4 text-white"></i>
+      </div>
+      <span class="font-bold text-base text-glow-primary">SmartAI 算法工厂</span>
+    </div>
+    <div class="flex items-center gap-4">
+      <button class="relative p-2 rounded-lg hover:bg-surface-container transition-colors">
+        <i data-lucide="bell" class="w-4 h-4 text-on-surface-variant"></i>
+        <span class="absolute top-1 right-1 w-2 h-2 rounded-full bg-error"></span>
+      </button>
+      <div class="flex items-center gap-2">
+        <div class="w-7 h-7 rounded-full bg-gradient-to-br from-primary to-accent flex items-center justify-center text-xs font-bold text-white">初</div>
+        <span class="text-sm text-on-surface-variant">小初</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="flex" style="height: calc(100vh - 3.5rem)">
+    <!-- 侧边栏 -->
+    <aside class="w-56 shrink-0 bg-surface-container-lowest overflow-y-auto border-r border-outline-variant/10">
+      <div class="p-3 space-y-1">
+        <!-- 工作台 -->
+        <div class="mb-2">
+          <a href="dashboard.html" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-sm font-medium transition-colors">
+            <i data-lucide="layout-dashboard" class="w-4 h-4"></i>工作台
+          </a>
+        </div>
+        <!-- 智能预检 -->
+        <div class="mb-1">
+          <div class="px-3 py-1.5 text-xs font-semibold text-on-surface-variant/60 uppercase tracking-wider">智能预检</div>
+          <a href="upload-detect.html" class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-sm font-medium transition-colors">
+            <i data-lucide="scan-search" class="w-4 h-4"></i>上传检测
+          </a>
+          <a href="detect-tasks.html" class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-sm font-medium transition-colors">
+            <i data-lucide="list-checks" class="w-4 h-4"></i>检测任务
+          </a>
+          <a href="data-center.html" class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-sm font-medium transition-colors">
+            <i data-lucide="chart-bar" class="w-4 h-4"></i>数据中心
+          </a>
+        </div>
+        <!-- 模型训练 -->
+        <div class="mb-1">
+          <div class="px-3 py-1.5 text-xs font-semibold text-on-surface-variant/60 uppercase tracking-wider">模型训练</div>
+          <a href="training-tasks.html" class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-sm font-medium transition-colors">
+            <i data-lucide="flame" class="w-4 h-4"></i>训练任务
+          </a>
+          <a href="model-library.html" class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-sm font-medium transition-colors">
+            <i data-lucide="boxes" class="w-4 h-4"></i>模型库
+          </a>
+        </div>
+        <!-- 验证平台 -->
+        <div class="mb-1">
+          <div class="px-3 py-1.5 text-xs font-semibold text-on-surface-variant/60 uppercase tracking-wider">验证平台</div>
+          <a href="validation.html" class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-sm font-medium transition-colors">
+            <i data-lucide="shield-check" class="w-4 h-4"></i>模型验证
+          </a>
+        </div>
+        <!-- 标签系统 -->
+        <div class="mb-1">
+          <div class="px-3 py-1.5 text-xs font-semibold text-on-surface-variant/60 uppercase tracking-wider">标签系统</div>
+          <a href="label-management.html" class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-sm font-medium transition-colors">
+            <i data-lucide="tags" class="w-4 h-4"></i>标签管理
+          </a>
+        </div>
+        <!-- 智能工作流 -->
+        <div class="mb-1">
+          <div class="px-3 py-1.5 text-xs font-semibold text-on-surface-variant/60 uppercase tracking-wider">智能工作流</div>
+          <a href="workflow-designer.html" class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-sm font-medium transition-colors">
+            <i data-lucide="workflow" class="w-4 h-4"></i>流程设计器
+          </a>
+          <a href="workflow-instances.html" class="flex items-center gap-3 px-3 py-2.5 rounded-lg nav-active text-sm font-medium" aria-current="page">
+            <i data-lucide="play-circle" class="w-4 h-4"></i>流程实例
+          </a>
+        </div>
+      </div>
+    </aside>
+    <!-- @nav:end 导航组件 -->
+
+    <!-- @main-content:start -->
+    <main class="flex-1 min-w-0 overflow-y-auto bg-background p-6">
+
+      <!-- 页面标题 -->
+      <div class="flex items-center justify-between mb-6">
+        <div>
+          <h1 class="text-2xl font-bold text-on-surface">流程实例</h1>
+          <p class="text-sm text-on-surface-variant mt-1">监控和管理智能工作流的执行实例</p>
+        </div>
+        <div class="flex items-center gap-3">
+          <button id="btn-refresh" class="bg-surface-container border-none text-on-surface-variant px-4 py-2 rounded-md text-sm font-medium hover:bg-surface-container-high active:scale-[0.98] transition-all inline-flex items-center gap-2">
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>刷新
+          </button>
+          <a href="workflow-designer.html" class="bg-primary text-on-primary px-4 py-2 rounded-md text-sm font-medium hover:opacity-90 active:scale-[0.98] transition-all inline-flex items-center gap-2">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i>新建实例
+          </a>
+        </div>
+      </div>
+
+      <!-- ===== 监控中心 - 统计卡片 ===== -->
+      <div class="grid grid-cols-4 gap-4 mb-6">
+        <!-- 统计卡片-运行中 -->
+        <div class="stat-card-glow glass rounded-xl p-5" style="--glow-color: rgba(105,231,255,0.4);">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-xs font-semibold text-on-surface-variant uppercase tracking-wider">运行中</span>
+            <div class="w-8 h-8 rounded-lg bg-accent/15 flex items-center justify-center">
+              <i data-lucide="loader" class="w-4 h-4 text-accent"></i>
+            </div>
+          </div>
+          <div class="text-3xl font-bold text-accent text-glow-accent">3</div>
+          <div class="flex items-center gap-1 mt-2">
+            <i data-lucide="trending-up" class="w-3 h-3 text-accent"></i>
+            <span class="text-xs text-accent">+1 较昨日</span>
+          </div>
+        </div>
+        <!-- 统计卡片-已完成 -->
+        <div class="stat-card-glow glass rounded-xl p-5" style="--glow-color: rgba(98,250,211,0.4);">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-xs font-semibold text-on-surface-variant uppercase tracking-wider">已完成</span>
+            <div class="w-8 h-8 rounded-lg bg-success/15 flex items-center justify-center">
+              <i data-lucide="check-circle-2" class="w-4 h-4 text-success"></i>
+            </div>
+          </div>
+          <div class="text-3xl font-bold text-success text-glow-success">45</div>
+          <div class="flex items-center gap-1 mt-2">
+            <i data-lucide="trending-up" class="w-3 h-3 text-success"></i>
+            <span class="text-xs text-success">+8 较昨日</span>
+          </div>
+        </div>
+        <!-- 统计卡片-已失败 -->
+        <div class="stat-card-glow glass rounded-xl p-5" style="--glow-color: rgba(255,107,138,0.4);">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-xs font-semibold text-on-surface-variant uppercase tracking-wider">已失败</span>
+            <div class="w-8 h-8 rounded-lg bg-error/15 flex items-center justify-center">
+              <i data-lucide="x-circle" class="w-4 h-4 text-error"></i>
+            </div>
+          </div>
+          <div class="text-3xl font-bold text-error" style="text-shadow: 0 0 12px rgba(255,107,138,0.5);">5</div>
+          <div class="flex items-center gap-1 mt-2">
+            <i data-lucide="trending-down" class="w-3 h-3 text-error"></i>
+            <span class="text-xs text-error">+2 较昨日</span>
+          </div>
+        </div>
+        <!-- 统计卡片-总实例 -->
+        <div class="stat-card-glow glass rounded-xl p-5" style="--glow-color: rgba(124,92,255,0.4);">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-xs font-semibold text-on-surface-variant uppercase tracking-wider">总实例</span>
+            <div class="w-8 h-8 rounded-lg bg-primary/15 flex items-center justify-center">
+              <i data-lucide="layers" class="w-4 h-4 text-primary"></i>
+            </div>
+          </div>
+          <div class="text-3xl font-bold text-primary text-glow-primary">53</div>
+          <div class="flex items-center gap-1 mt-2">
+            <i data-lucide="bar-chart-3" class="w-3 h-3 text-primary"></i>
+            <span class="text-xs text-primary">84.9% 成功率</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== 实例列表 ===== -->
+      <div class="glass rounded-xl overflow-hidden mb-6">
+        <!-- 表格头部 -->
+        <div class="flex items-center justify-between px-5 py-4 border-b border-outline-variant/10">
+          <h2 class="text-base font-semibold text-on-surface">实例列表</h2>
+          <div class="flex items-center gap-3">
+            <div class="relative">
+              <i data-lucide="search" class="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant/50"></i>
+              <input id="search-instances" class="bg-surface-container border-none rounded-md pl-9 pr-3 py-1.5 text-sm text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:ring-2 focus:ring-primary/30 transition-colors w-56" placeholder="搜索实例ID或工作流名称..." />
+            </div>
+            <select id="filter-status" class="bg-surface-container border-none rounded-md px-3 py-1.5 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30 transition-colors">
+              <option value="all">全部状态</option>
+              <option value="running">执行中</option>
+              <option value="completed">已完成</option>
+              <option value="failed">已失败</option>
+              <option value="stopped">已停止</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- 表头 -->
+        <div class="grid grid-cols-7 px-5 py-3 bg-surface-container/50 text-xs font-semibold text-on-surface-variant uppercase tracking-wider">
+          <span>实例ID</span>
+          <span>工作流名称</span>
+          <span>状态</span>
+          <span>开始时间</span>
+          <span>耗时</span>
+          <span>触发方式</span>
+          <span>操作</span>
+        </div>
+
+        <!-- 实例列表-实例1：执行中 -->
+        <div class="instance-row" id="instance-row-1">
+          <div class="grid grid-cols-7 px-5 py-3.5 hover:bg-surface-container/30 transition-colors cursor-pointer items-center instance-header" data-instance="1">
+            <span class="text-sm font-medium text-primary">#WF-2025011</span>
+            <span class="text-sm text-on-surface">视频自动循环检测</span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-accent status-running"></span>
+              <span class="text-xs font-medium text-accent">执行中</span>
+            </span>
+            <span class="text-sm text-on-surface-variant">2025-06-15 14:32</span>
+            <span class="text-sm text-on-surface-variant">3m 28s</span>
+            <span class="inline-flex items-center gap-1.5">
+              <i data-lucide="timer" class="w-3 h-3 text-on-surface-variant/60"></i>
+              <span class="text-xs text-on-surface-variant">定时触发</span>
+            </span>
+            <div class="flex items-center gap-2">
+              <button id="btn-detail-1" class="text-primary text-sm font-medium hover:underline">详情</button>
+              <button id="btn-stop-1" class="text-error text-sm font-medium hover:underline">停止</button>
+            </div>
+          </div>
+          <!-- 实例详情面板-实例1 -->
+          <div class="detail-panel" id="detail-panel-1">
+            <div class="px-5 py-4 bg-surface-container-lowest/50 border-t border-outline-variant/10">
+              <div class="grid grid-cols-3 gap-5">
+                <!-- 工作流节点执行状态 -->
+                <div class="col-span-1">
+                  <h4 class="text-sm font-semibold text-on-surface mb-3">节点执行状态</h4>
+                  <div class="space-y-2.5">
+                    <!-- 节点1-数据输入 -->
+                    <div class="flex items-center gap-3 p-2.5 rounded-lg bg-surface-container/50">
+                      <div class="w-6 h-6 rounded-full bg-success/20 flex items-center justify-center shrink-0">
+                        <i data-lucide="check" class="w-3 h-3 text-success"></i>
+                      </div>
+                      <div class="flex-1 min-w-0">
+                        <div class="text-xs font-medium text-on-surface">数据输入</div>
+                        <div class="text-xs text-on-surface-variant">耗时 12s</div>
+                      </div>
+                      <span class="text-xs font-medium text-success">已完成</span>
+                    </div>
+                    <!-- 节点2-数据预处理 -->
+                    <div class="flex items-center gap-3 p-2.5 rounded-lg bg-surface-container/50">
+                      <div class="w-6 h-6 rounded-full bg-success/20 flex items-center justify-center shrink-0">
+                        <i data-lucide="check" class="w-3 h-3 text-success"></i>
+                      </div>
+                      <div class="flex-1 min-w-0">
+                        <div class="text-xs font-medium text-on-surface">数据预处理</div>
+                        <div class="text-xs text-on-surface-variant">耗时 45s</div>
+                      </div>
+                      <span class="text-xs font-medium text-success">已完成</span>
+                    </div>
+                    <!-- 节点3-模型推理 -->
+                    <div class="flex items-center gap-3 p-2.5 rounded-lg bg-accent/10">
+                      <div class="w-6 h-6 rounded-full bg-accent/20 flex items-center justify-center shrink-0">
+                        <i data-lucide="loader" class="w-3 h-3 text-accent animate-spin"></i>
+                      </div>
+                      <div class="flex-1 min-w-0">
+                        <div class="text-xs font-medium text-on-surface">模型推理</div>
+                        <div class="text-xs text-on-surface-variant">已运行 2m 31s</div>
+                      </div>
+                      <span class="text-xs font-medium text-accent status-running">执行中</span>
+                    </div>
+                    <!-- 节点4-结果后处理 -->
+                    <div class="flex items-center gap-3 p-2.5 rounded-lg bg-surface-container/30">
+                      <div class="w-6 h-6 rounded-full bg-surface-container-high flex items-center justify-center shrink-0">
+                        <i data-lucide="circle" class="w-3 h-3 text-on-surface-variant/40"></i>
+                      </div>
+                      <div class="flex-1 min-w-0">
+                        <div class="text-xs font-medium text-on-surface-variant/60">结果后处理</div>
+                        <div class="text-xs text-on-surface-variant/40">等待中</div>
+                      </div>
+                      <span class="text-xs font-medium text-on-surface-variant/40">待执行</span>
+                    </div>
+                    <!-- 节点5-结果输出 -->
+                    <div class="flex items-center gap-3 p-2.5 rounded-lg bg-surface-container/30">
+                      <div class="w-6 h-6 rounded-full bg-surface-container-high flex items-center justify-center shrink-0">
+                        <i data-lucide="circle" class="w-3 h-3 text-on-surface-variant/40"></i>
+                      </div>
+                      <div class="flex-1 min-w-0">
+                        <div class="text-xs font-medium text-on-surface-variant/60">结果输出</div>
+                        <div class="text-xs text-on-surface-variant/40">等待中</div>
+                      </div>
+                      <span class="text-xs font-medium text-on-surface-variant/40">待执行</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 执行日志 -->
+                <div class="col-span-1">
+                  <h4 class="text-sm font-semibold text-on-surface mb-3">执行日志</h4>
+                  <div class="space-y-2 font-mono text-xs">
+                    <!-- 日志1-INFO -->
+                    <div class="p-2 rounded bg-surface-container/50">
+                      <div class="flex items-center gap-2 mb-0.5">
+                        <span class="text-on-surface-variant/60">14:32:01</span>
+                        <span class="px-1.5 py-0.5 rounded text-accent bg-accent/10 font-semibold">INFO</span>
+                      </div>
+                      <div class="text-on-surface-variant">工作流实例 #WF-2025011 启动成功</div>
+                    </div>
+                    <!-- 日志2-INFO -->
+                    <div class="p-2 rounded bg-surface-container/50">
+                      <div class="flex items-center gap-2 mb-0.5">
+                        <span class="text-on-surface-variant/60">14:32:13</span>
+                        <span class="px-1.5 py-0.5 rounded text-accent bg-accent/10 font-semibold">INFO</span>
+                      </div>
+                      <div class="text-on-surface-variant">节点 [数据输入] 完成，读取 1284 条数据</div>
+                    </div>
+                    <!-- 日志3-WARN -->
+                    <div class="p-2 rounded bg-surface-container/50">
+                      <div class="flex items-center gap-2 mb-0.5">
+                        <span class="text-on-surface-variant/60">14:32:58</span>
+                        <span class="px-1.5 py-0.5 rounded text-warning bg-warning/10 font-semibold">WARN</span>
+                      </div>
+                      <div class="text-on-surface-variant">节点 [数据预处理] 检测到 3 条异常数据已跳过</div>
+                    </div>
+                    <!-- 日志4-INFO -->
+                    <div class="p-2 rounded bg-surface-container/50">
+                      <div class="flex items-center gap-2 mb-0.5">
+                        <span class="text-on-surface-variant/60">14:33:02</span>
+                        <span class="px-1.5 py-0.5 rounded text-accent bg-accent/10 font-semibold">INFO</span>
+                      </div>
+                      <div class="text-on-surface-variant">节点 [模型推理] 开始执行，使用 GPU-A100</div>
+                    </div>
+                    <!-- 日志5-INFO -->
+                    <div class="p-2 rounded bg-surface-container/50">
+                      <div class="flex items-center gap-2 mb-0.5">
+                        <span class="text-on-surface-variant/60">14:35:28</span>
+                        <span class="px-1.5 py-0.5 rounded text-accent bg-accent/10 font-semibold">INFO</span>
+                      </div>
+                      <div class="text-on-surface-variant">节点 [模型推理] 已处理 67% 数据</div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 资源使用 -->
+                <div class="col-span-1">
+                  <h4 class="text-sm font-semibold text-on-surface mb-3">资源使用</h4>
+                  <div class="space-y-4">
+                    <!-- CPU -->
+                    <div>
+                      <div class="flex items-center justify-between mb-1.5">
+                        <span class="text-xs text-on-surface-variant">CPU</span>
+                        <span class="text-xs font-semibold text-accent">72%</span>
+                      </div>
+                      <div class="w-full h-2 rounded-full bg-surface-container-high overflow-hidden">
+                        <div class="progress-bar-fill h-full rounded-full bg-gradient-to-r from-accent/80 to-accent" style="width: 72%"></div>
+                      </div>
+                    </div>
+                    <!-- GPU -->
+                    <div>
+                      <div class="flex items-center justify-between mb-1.5">
+                        <span class="text-xs text-on-surface-variant">GPU</span>
+                        <span class="text-xs font-semibold text-primary">89%</span>
+                      </div>
+                      <div class="w-full h-2 rounded-full bg-surface-container-high overflow-hidden">
+                        <div class="progress-bar-fill h-full rounded-full bg-gradient-to-r from-primary/80 to-primary" style="width: 89%"></div>
+                      </div>
+                    </div>
+                    <!-- 内存 -->
+                    <div>
+                      <div class="flex items-center justify-between mb-1.5">
+                        <span class="text-xs text-on-surface-variant">内存</span>
+                        <span class="text-xs font-semibold text-success">56%</span>
+                      </div>
+                      <div class="w-full h-2 rounded-full bg-surface-container-high overflow-hidden">
+                        <div class="progress-bar-fill h-full rounded-full bg-gradient-to-r from-success/80 to-success" style="width: 56%"></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 实例列表-实例2：执行中 -->
+        <div class="instance-row border-t border-outline-variant/10" id="instance-row-2">
+          <div class="grid grid-cols-7 px-5 py-3.5 hover:bg-surface-container/30 transition-colors cursor-pointer items-center instance-header" data-instance="2">
+            <span class="text-sm font-medium text-primary">#WF-2025010</span>
+            <span class="text-sm text-on-surface">批量图像处理</span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-accent status-running"></span>
+              <span class="text-xs font-medium text-accent">执行中</span>
+            </span>
+            <span class="text-sm text-on-surface-variant">2025-06-15 13:18</span>
+            <span class="text-sm text-on-surface-variant">12m 05s</span>
+            <span class="inline-flex items-center gap-1.5">
+              <i data-lucide="mouse-pointer-click" class="w-3 h-3 text-on-surface-variant/60"></i>
+              <span class="text-xs text-on-surface-variant">手动触发</span>
+            </span>
+            <div class="flex items-center gap-2">
+              <button id="btn-detail-2" class="text-primary text-sm font-medium hover:underline">详情</button>
+              <button id="btn-stop-2" class="text-error text-sm font-medium hover:underline">停止</button>
+            </div>
+          </div>
+          <!-- 实例详情面板-实例2 -->
+          <div class="detail-panel" id="detail-panel-2">
+            <div class="px-5 py-4 bg-surface-container-lowest/50 border-t border-outline-variant/10">
+              <div class="grid grid-cols-3 gap-5">
+                <div class="col-span-1">
+                  <h4 class="text-sm font-semibold text-on-surface mb-3">节点执行状态</h4>
+                  <div class="space-y-2.5">
+                    <div class="flex items-center gap-3 p-2.5 rounded-lg bg-surface-container/50">
+                      <div class="w-6 h-6 rounded-full bg-success/20 flex items-center justify-center shrink-0"><i data-lucide="check" class="w-3 h-3 text-success"></i></div>
+                      <div class="flex-1 min-w-0"><div class="text-xs font-medium text-on-surface">图像加载</div><div class="text-xs text-on-surface-variant">耗时 8s</div></div>
+                      <span class="text-xs font-medium text-success">已完成</span>
+                    </div>
+                    <div class="flex items-center gap-3 p-2.5 rounded-lg bg-surface-container/50">
+                      <div class="w-6 h-6 rounded-full bg-success/20 flex items-center justify-center shrink-0"><i data-lucide="check" class="w-3 h-3 text-success"></i></div>
+                      <div class="flex-1 min-w-0"><div class="text-xs font-medium text-on-surface">图像增强</div><div class="text-xs text-on-surface-variant">耗时 1m 22s</div></div>
+                      <span class="text-xs font-medium text-success">已完成</span>
+                    </div>
+                    <div class="flex items-center gap-3 p-2.5 rounded-lg bg-surface-container/50">
+                      <div class="w-6 h-6 rounded-full bg-success/20 flex items-center justify-center shrink-0"><i data-lucide="check" class="w-3 h-3 text-success"></i></div>
+                      <div class="flex-1 min-w-0"><div class="text-xs font-medium text-on-surface">目标检测</div><div class="text-xs text-on-surface-variant">耗时 5m 18s</div></div>
+                      <span class="text-xs font-medium text-success">已完成</span>
+                    </div>
+                    <div class="flex items-center gap-3 p-2.5 rounded-lg bg-accent/10">
+                      <div class="w-6 h-6 rounded-full bg-accent/20 flex items-center justify-center shrink-0"><i data-lucide="loader" class="w-3 h-3 text-accent animate-spin"></i></div>
+                      <div class="flex-1 min-w-0"><div class="text-xs font-medium text-on-surface">特征提取</div><div class="text-xs text-on-surface-variant">已运行 5m 17s</div></div>
+                      <span class="text-xs font-medium text-accent status-running">执行中</span>
+                    </div>
+                    <div class="flex items-center gap-3 p-2.5 rounded-lg bg-surface-container/30">
+                      <div class="w-6 h-6 rounded-full bg-surface-container-high flex items-center justify-center shrink-0"><i data-lucide="circle" class="w-3 h-3 text-on-surface-variant/40"></i></div>
+                      <div class="flex-1 min-w-0"><div class="text-xs font-medium text-on-surface-variant/60">结果汇总</div><div class="text-xs text-on-surface-variant/40">等待中</div></div>
+                      <span class="text-xs font-medium text-on-surface-variant/40">待执行</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="col-span-1">
+                  <h4 class="text-sm font-semibold text-on-surface mb-3">执行日志</h4>
+                  <div class="space-y-2 font-mono text-xs">
+                    <div class="p-2 rounded bg-surface-container/50"><div class="flex items-center gap-2 mb-0.5"><span class="text-on-surface-variant/60">13:18:00</span><span class="px-1.5 py-0.5 rounded text-accent bg-accent/10 font-semibold">INFO</span></div><div class="text-on-surface-variant">手动触发工作流 #WF-2025010</div></div>
+                    <div class="p-2 rounded bg-surface-container/50"><div class="flex items-center gap-2 mb-0.5"><span class="text-on-surface-variant/60">13:18:08</span><span class="px-1.5 py-0.5 rounded text-accent bg-accent/10 font-semibold">INFO</span></div><div class="text-on-surface-variant">加载 2560 张图像</div></div>
+                    <div class="p-2 rounded bg-surface-container/50"><div class="flex items-center gap-2 mb-0.5"><span class="text-on-surface-variant/60">13:19:30</span><span class="px-1.5 py-0.5 rounded text-warning bg-warning/10 font-semibold">WARN</span></div><div class="text-on-surface-variant">GPU显存使用率超过 85%</div></div>
+                    <div class="p-2 rounded bg-surface-container/50"><div class="flex items-center gap-2 mb-0.5"><span class="text-on-surface-variant/60">13:24:48</span><span class="px-1.5 py-0.5 rounded text-accent bg-accent/10 font-semibold">INFO</span></div><div class="text-on-surface-variant">目标检测完成，发现 3847 个目标</div></div>
+                    <div class="p-2 rounded bg-surface-container/50"><div class="flex items-center gap-2 mb-0.5"><span class="text-on-surface-variant/60">13:30:05</span><span class="px-1.5 py-0.5 rounded text-accent bg-accent/10 font-semibold">INFO</span></div><div class="text-on-surface-variant">特征提取进度 58%</div></div>
+                  </div>
+                </div>
+                <div class="col-span-1">
+                  <h4 class="text-sm font-semibold text-on-surface mb-3">资源使用</h4>
+                  <div class="space-y-4">
+                    <div><div class="flex items-center justify-between mb-1.5"><span class="text-xs text-on-surface-variant">CPU</span><span class="text-xs font-semibold text-warning">81%</span></div><div class="w-full h-2 rounded-full bg-surface-container-high overflow-hidden"><div class="progress-bar-fill h-full rounded-full bg-gradient-to-r from-warning/80 to-warning" style="width: 81%"></div></div></div>
+                    <div><div class="flex items-center justify-between mb-1.5"><span class="text-xs text-on-surface-variant">GPU</span><span class="text-xs font-semibold text-error">94%</span></div><div class="w-full h-2 rounded-full bg-surface-container-high overflow-hidden"><div class="progress-bar-fill h-full rounded-full bg-gradient-to-r from-error/80 to-error" style="width: 94%"></div></div></div>
+                    <div><div class="flex items-center justify-between mb-1.5"><span class="text-xs text-on-surface-variant">内存</span><span class="text-xs font-semibold text-accent">68%</span></div><div class="w-full h-2 rounded-full bg-surface-container-high overflow-hidden"><div class="progress-bar-fill h-full rounded-full bg-gradient-to-r from-accent/80 to-accent" style="width: 68%"></div></div></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 实例列表-实例3：执行中 -->
+        <div class="instance-row border-t border-outline-variant/10" id="instance-row-3">
+          <div class="grid grid-cols-7 px-5 py-3.5 hover:bg-surface-container/30 transition-colors cursor-pointer items-center instance-header" data-instance="3">
+            <span class="text-sm font-medium text-primary">#WF-2025009</span>
+            <span class="text-sm text-on-surface">数据标注自动化</span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-accent status-running"></span>
+              <span class="text-xs font-medium text-accent">执行中</span>
+            </span>
+            <span class="text-sm text-on-surface-variant">2025-06-15 12:05</span>
+            <span class="text-sm text-on-surface-variant">1h 23m</span>
+            <span class="inline-flex items-center gap-1.5">
+              <i data-lucide="webhook" class="w-3 h-3 text-on-surface-variant/60"></i>
+              <span class="text-xs text-on-surface-variant">API触发</span>
+            </span>
+            <div class="flex items-center gap-2">
+              <button id="btn-detail-3" class="text-primary text-sm font-medium hover:underline">详情</button>
+              <button id="btn-stop-3" class="text-error text-sm font-medium hover:underline">停止</button>
+            </div>
+          </div>
+          <div class="detail-panel" id="detail-panel-3">
+            <div class="px-5 py-4 bg-surface-container-lowest/50 border-t border-outline-variant/10">
+              <div class="grid grid-cols-3 gap-5">
+                <div class="col-span-1">
+                  <h4 class="text-sm font-semibold text-on-surface mb-3">节点执行状态</h4>
+                  <div class="space-y-2.5">
+                    <div class="flex items-center gap-3 p-2.5 rounded-lg bg-surface-container/50"><div class="w-6 h-6 rounded-full bg-success/20 flex items-center justify-center shrink-0"><i data-lucide="check" class="w-3 h-3 text-success"></i></div><div class="flex-1 min-w-0"><div class="text-xs font-medium text-on-surface">数据拉取</div><div class="text-xs text-on-surface-variant">耗时 3m 12s</div></div><span class="text-xs font-medium text-success">已完成</span></div>
+                    <div class="flex items-center gap-3 p-2.5 rounded-lg bg-surface-container/50"><div class="w-6 h-6 rounded-full bg-success/20 flex items-center justify-center shrink-0"><i data-lucide="check" class="w-3 h-3 text-success"></i></div><div class="flex-1 min-w-0"><div class="text-xs font-medium text-on-surface">预标注</div><div class="text-xs text-on-surface-variant">耗时 42m 18s</div></div><span class="text-xs font-medium text-success">已完成</span></div>
+                    <div class="flex items-center gap-3 p-2.5 rounded-lg bg-accent/10"><div class="w-6 h-6 rounded-full bg-accent/20 flex items-center justify-center shrink-0"><i data-lucide="loader" class="w-3 h-3 text-accent animate-spin"></i></div><div class="flex-1 min-w-0"><div class="text-xs font-medium text-on-surface">质量校验</div><div class="text-xs text-on-surface-variant">已运行 18m 30s</div></div><span class="text-xs font-medium text-accent status-running">执行中</span></div>
+                    <div class="flex items-center gap-3 p-2.5 rounded-lg bg-surface-container/30"><div class="w-6 h-6 rounded-full bg-surface-container-high flex items-center justify-center shrink-0"><i data-lucide="circle" class="w-3 h-3 text-on-surface-variant/40"></i></div><div class="flex-1 min-w-0"><div class="text-xs font-medium text-on-surface-variant/60">人工复核</div><div class="text-xs text-on-surface-variant/40">等待中</div></div><span class="text-xs font-medium text-on-surface-variant/40">待执行</span></div>
+                    <div class="flex items-center gap-3 p-2.5 rounded-lg bg-surface-container/30"><div class="w-6 h-6 rounded-full bg-surface-container-high flex items-center justify-center shrink-0"><i data-lucide="circle" class="w-3 h-3 text-on-surface-variant/40"></i></div><div class="flex-1 min-w-0"><div class="text-xs font-medium text-on-surface-variant/60">标注输出</div><div class="text-xs text-on-surface-variant/40">等待中</div></div><span class="text-xs font-medium text-on-surface-variant/40">待执行</span></div>
+                  </div>
+                </div>
+                <div class="col-span-1">
+                  <h4 class="text-sm font-semibold text-on-surface mb-3">执行日志</h4>
+                  <div class="space-y-2 font-mono text-xs">
+                    <div class="p-2 rounded bg-surface-container/50"><div class="flex items-center gap-2 mb-0.5"><span class="text-on-surface-variant/60">12:05:00</span><span class="px-1.5 py-0.5 rounded text-accent bg-accent/10 font-semibold">INFO</span></div><div class="text-on-surface-variant">API请求触发，来源: 标注平台</div></div>
+                    <div class="p-2 rounded bg-surface-container/50"><div class="flex items-center gap-2 mb-0.5"><span class="text-on-surface-variant/60">12:05:03</span><span class="px-1.5 py-0.5 rounded text-accent bg-accent/10 font-semibold">INFO</span></div><div class="text-on-surface-variant">成功拉取 5000 条未标注数据</div></div>
+                    <div class="p-2 rounded bg-surface-container/50"><div class="flex items-center gap-2 mb-0.5"><span class="text-on-surface-variant/60">12:47:21</span><span class="px-1.5 py-0.5 rounded text-accent bg-accent/10 font-semibold">INFO</span></div><div class="text-on-surface-variant">预标注完成，自动标注率 87.3%</div></div>
+                    <div class="p-2 rounded bg-surface-container/50"><div class="flex items-center gap-2 mb-0.5"><span class="text-on-surface-variant/60">13:05:51</span><span class="px-1.5 py-0.5 rounded text-warning bg-warning/10 font-semibold">WARN</span></div><div class="text-on-surface-variant">236 条标注置信度低于阈值，需人工复核</div></div>
+                    <div class="p-2 rounded bg-surface-container/50"><div class="flex items-center gap-2 mb-0.5"><span class="text-on-surface-variant/60">13:23:30</span><span class="px-1.5 py-0.5 rounded text-accent bg-accent/10 font-semibold">INFO</span></div><div class="text-on-surface-variant">质量校验进度 72%</div></div>
+                  </div>
+                </div>
+                <div class="col-span-1">
+                  <h4 class="text-sm font-semibold text-on-surface mb-3">资源使用</h4>
+                  <div class="space-y-4">
+                    <div><div class="flex items-center justify-between mb-1.5"><span class="text-xs text-on-surface-variant">CPU</span><span class="text-xs font-semibold text-accent">65%</span></div><div class="w-full h-2 rounded-full bg-surface-container-high overflow-hidden"><div class="progress-bar-fill h-full rounded-full bg-gradient-to-r from-accent/80 to-accent" style="width: 65%"></div></div></div>
+                    <div><div class="flex items-center justify-between mb-1.5"><span class="text-xs text-on-surface-variant">GPU</span><span class="text-xs font-semibold text-primary">45%</span></div><div class="w-full h-2 rounded-full bg-surface-container-high overflow-hidden"><div class="progress-bar-fill h-full rounded-full bg-gradient-to-r from-primary/80 to-primary" style="width: 45%"></div></div></div>
+                    <div><div class="flex items-center justify-between mb-1.5"><span class="text-xs text-on-surface-variant">内存</span><span class="text-xs font-semibold text-warning">78%</span></div><div class="w-full h-2 rounded-full bg-surface-container-high overflow-hidden"><div class="progress-bar-fill h-full rounded-full bg-gradient-to-r from-warning/80 to-warning" style="width: 78%"></div></div></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 实例列表-实例4：已完成 -->
+        <div class="instance-row border-t border-outline-variant/10" id="instance-row-4">
+          <div class="grid grid-cols-7 px-5 py-3.5 hover:bg-surface-container/30 transition-colors cursor-pointer items-center instance-header" data-instance="4">
+            <span class="text-sm font-medium text-primary">#WF-2025008</span>
+            <span class="text-sm text-on-surface">视频自动循环检测</span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-success"></span>
+              <span class="text-xs font-medium text-success">已完成</span>
+            </span>
+            <span class="text-sm text-on-surface-variant">2025-06-15 10:15</span>
+            <span class="text-sm text-on-surface-variant">8m 42s</span>
+            <span class="inline-flex items-center gap-1.5">
+              <i data-lucide="timer" class="w-3 h-3 text-on-surface-variant/60"></i>
+              <span class="text-xs text-on-surface-variant">定时触发</span>
+            </span>
+            <div class="flex items-center gap-2">
+              <button id="btn-detail-4" class="text-primary text-sm font-medium hover:underline">详情</button>
+              <button id="btn-rerun-4" class="text-on-surface-variant text-sm font-medium hover:underline">重新执行</button>
+            </div>
+          </div>
+          <div class="detail-panel" id="detail-panel-4">
+            <div class="px-5 py-4 bg-surface-container-lowest/50 border-t border-outline-variant/10">
+              <div class="grid grid-cols-3 gap-5">
+                <div class="col-span-1">
+                  <h4 class="text-sm font-semibold text-on-surface mb-3">节点执行状态</h4>
+                  <div class="space-y-2.5">
+                    <div class="flex items-center gap-3 p-2.5 rounded-lg bg-surface-container/50"><div class="w-6 h-6 rounded-full bg-success/20 flex items-center justify-center shrink-0"><i data-lucide="check" class="w-3 h-3 text-success"></i></div><div class="flex-1 min-w-0"><div class="text-xs font-medium text-on-surface">数据输入</div><div class="text-xs text-on-surface-variant">耗时 10s</div></div><span class="text-xs font-medium text-success">已完成</span></div>
+                    <div class="flex items-center gap-3 p-2.5 rounded-lg bg-surface-container/50"><div class="w-6 h-6 rounded-full bg-success/20 flex items-center justify-center shrink-0"><i data-lucide="check" class="w-3 h-3 text-success"></i></div><div class="flex-1 min-w-0"><div class="text-xs font-medium text-on-surface">数据预处理</div><div class="text-xs text-on-surface-variant">耗时 52s</div></div><span class="text-xs font-medium text-success">已完成</span></div>
+                    <div class="flex items-center gap-3 p-2.5 rounded-lg bg-surface-container/50"><div class="w-6 h-6 rounded-full bg-success/20 flex items-center justify-center shrink-0"><i data-lucide="check" class="w-3 h-3 text-success"></i></div><div class="flex-1 min-w-0"><div class="text-xs font-medium text-on-surface">模型推理</div><div class="text-xs text-on-surface-variant">耗时 5m 30s</div></div><span class="text-xs font-medium text-success">已完成</span></div>
+                    <div class="flex items-center gap-3 p-2.5 rounded-lg bg-surface-container/50"><div class="w-6 h-6 rounded-full bg-success/20 flex items-center justify-center shrink-0"><i data-lucide="check" class="w-3 h-3 text-success"></i></div><div class="flex-1 min-w-0"><div class="text-xs font-medium text-on-surface">结果后处理</div><div class="text-xs text-on-surface-variant">耗时 1m 45s</div></div><span class="text-xs font-medium text-success">已完成</span></div>
+                    <div class="flex items-center gap-3 p-2.5 rounded-lg bg-surface-container/50"><div class="w-6 h-6 rounded-full bg-success/20 flex items-center justify-center shrink-0"><i data-lucide="check" class="w-3 h-3 text-success"></i></div><div class="flex-1 min-w-0"><div class="text-xs font-medium text-on-surface">结果输出</div><div class="text-xs text-on-surface-variant">耗时 25s</div></div><span class="text-xs font-medium text-success">已完成</span></div>
+                  </div>
+                </div>
+                <div class="col-span-1">
+                  <h4 class="text-sm font-semibold text-on-surface mb-3">执行日志</h4>
+                  <div class="space-y-2 font-mono text-xs">
+                    <div class="p-2 rounded bg-surface-container/50"><div class="flex items-center gap-2 mb-0.5"><span class="text-on-surface-variant/60">10:15:00</span><span class="px-1.5 py-0.5 rounded text-accent bg-accent/10 font-semibold">INFO</span></div><div class="text-on-surface-variant">工作流实例 #WF-2025008 启动</div></div>
+                    <div class="p-2 rounded bg-surface-container/50"><div class="flex items-center gap-2 mb-0.5"><span class="text-on-surface-variant/60">10:15:10</span><span class="px-1.5 py-0.5 rounded text-accent bg-accent/10 font-semibold">INFO</span></div><div class="text-on-surface-variant">数据输入完成，960 条数据</div></div>
+                    <div class="p-2 rounded bg-surface-container/50"><div class="flex items-center gap-2 mb-0.5"><span class="text-on-surface-variant/60">10:21:02</span><span class="px-1.5 py-0.5 rounded text-accent bg-accent/10 font-semibold">INFO</span></div><div class="text-on-surface-variant">模型推理完成，检测到 127 个循环片段</div></div>
+                    <div class="p-2 rounded bg-surface-container/50"><div class="flex items-center gap-2 mb-0.5"><span class="text-on-surface-variant/60">10:22:47</span><span class="px-1.5 py-0.5 rounded text-accent bg-accent/10 font-semibold">INFO</span></div><div class="text-on-surface-variant">结果后处理完成</div></div>
+                    <div class="p-2 rounded bg-surface-container/50"><div class="flex items-center gap-2 mb-0.5"><span class="text-on-surface-variant/60">10:23:42</span><span class="px-1.5 py-0.5 rounded text-success bg-success/10 font-semibold">INFO</span></div><div class="text-on-surface-variant">工作流执行完成，结果已输出</div></div>
+                  </div>
+                </div>
+                <div class="col-span-1">
+                  <h4 class="text-sm font-semibold text-on-surface mb-3">资源使用</h4>
+                  <div class="space-y-4">
+                    <div><div class="flex items-center justify-between mb-1.5"><span class="text-xs text-on-surface-variant">CPU</span><span class="text-xs font-semibold text-on-surface-variant">35%</span></div><div class="w-full h-2 rounded-full bg-surface-container-high overflow-hidden"><div class="progress-bar-fill h-full rounded-full bg-gradient-to-r from-on-surface-variant/60 to-on-surface-variant" style="width: 35%"></div></div></div>
+                    <div><div class="flex items-center justify-between mb-1.5"><span class="text-xs text-on-surface-variant">GPU</span><span class="text-xs font-semibold text-on-surface-variant">52%</span></div><div class="w-full h-2 rounded-full bg-surface-container-high overflow-hidden"><div class="progress-bar-fill h-full rounded-full bg-gradient-to-r from-on-surface-variant/60 to-on-surface-variant" style="width: 52%"></div></div></div>
+                    <div><div class="flex items-center justify-between mb-1.5"><span class="text-xs text-on-surface-variant">内存</span><span class="text-xs font-semibold text-on-surface-variant">41%</span></div><div class="w-full h-2 rounded-full bg-surface-container-high overflow-hidden"><div class="progress-bar-fill h-full rounded-full bg-gradient-to-r from-on-surface-variant/60 to-on-surface-variant" style="width: 41%"></div></div></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 实例列表-实例5：已失败 -->
+        <div class="instance-row border-t border-outline-variant/10" id="instance-row-5">
+          <div class="grid grid-cols-7 px-5 py-3.5 hover:bg-surface-container/30 transition-colors cursor-pointer items-center instance-header" data-instance="5">
+            <span class="text-sm font-medium text-primary">#WF-2025007</span>
+            <span class="text-sm text-on-surface">模型训练流水线</span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-error"></span>
+              <span class="text-xs font-medium text-error">已失败</span>
+            </span>
+            <span class="text-sm text-on-surface-variant">2025-06-15 09:30</span>
+            <span class="text-sm text-on-surface-variant">4m 17s</span>
+            <span class="inline-flex items-center gap-1.5">
+              <i data-lucide="mouse-pointer-click" class="w-3 h-3 text-on-surface-variant/60"></i>
+              <span class="text-xs text-on-surface-variant">手动触发</span>
+            </span>
+            <div class="flex items-center gap-2">
+              <button id="btn-detail-5" class="text-primary text-sm font-medium hover:underline">详情</button>
+              <button id="btn-rerun-5" class="text-on-surface-variant text-sm font-medium hover:underline">重新执行</button>
+            </div>
+          </div>
+          <div class="detail-panel" id="detail-panel-5">
+            <div class="px-5 py-4 bg-surface-container-lowest/50 border-t border-outline-variant/10">
+              <div class="grid grid-cols-3 gap-5">
+                <div class="col-span-1">
+                  <h4 class="text-sm font-semibold text-on-surface mb-3">节点执行状态</h4>
+                  <div class="space-y-2.5">
+                    <div class="flex items-center gap-3 p-2.5 rounded-lg bg-surface-container/50"><div class="w-6 h-6 rounded-full bg-success/20 flex items-center justify-center shrink-0"><i data-lucide="check" class="w-3 h-3 text-success"></i></div><div class="flex-1 min-w-0"><div class="text-xs font-medium text-on-surface">数据准备</div><div class="text-xs text-on-surface-variant">耗时 28s</div></div><span class="text-xs font-medium text-success">已完成</span></div>
+                    <div class="flex items-center gap-3 p-2.5 rounded-lg bg-surface-container/50"><div class="w-6 h-6 rounded-full bg-success/20 flex items-center justify-center shrink-0"><i data-lucide="check" class="w-3 h-3 text-success"></i></div><div class="flex-1 min-w-0"><div class="text-xs font-medium text-on-surface">特征工程</div><div class="text-xs text-on-surface-variant">耗时 2m 15s</div></div><span class="text-xs font-medium text-success">已完成</span></div>
+                    <div class="flex items-center gap-3 p-2.5 rounded-lg bg-error/10"><div class="w-6 h-6 rounded-full bg-error/20 flex items-center justify-center shrink-0"><i data-lucide="x" class="w-3 h-3 text-error"></i></div><div class="flex-1 min-w-0"><div class="text-xs font-medium text-on-surface">模型训练</div><div class="text-xs text-on-surface-variant">运行 1m 34s 后失败</div></div><span class="text-xs font-medium text-error log-error-glow">已失败</span></div>
+                    <div class="flex items-center gap-3 p-2.5 rounded-lg bg-surface-container/30"><div class="w-6 h-6 rounded-full bg-surface-container-high flex items-center justify-center shrink-0"><i data-lucide="circle" class="w-3 h-3 text-on-surface-variant/40"></i></div><div class="flex-1 min-w-0"><div class="text-xs font-medium text-on-surface-variant/60">模型评估</div><div class="text-xs text-on-surface-variant/40">未执行</div></div><span class="text-xs font-medium text-on-surface-variant/40">未执行</span></div>
+                    <div class="flex items-center gap-3 p-2.5 rounded-lg bg-surface-container/30"><div class="w-6 h-6 rounded-full bg-surface-container-high flex items-center justify-center shrink-0"><i data-lucide="circle" class="w-3 h-3 text-on-surface-variant/40"></i></div><div class="flex-1 min-w-0"><div class="text-xs font-medium text-on-surface-variant/60">模型注册</div><div class="text-xs text-on-surface-variant/40">未执行</div></div><span class="text-xs font-medium text-on-surface-variant/40">未执行</span></div>
+                  </div>
+                </div>
+                <div class="col-span-1">
+                  <h4 class="text-sm font-semibold text-on-surface mb-3">执行日志</h4>
+                  <div class="space-y-2 font-mono text-xs">
+                    <div class="p-2 rounded bg-surface-container/50"><div class="flex items-center gap-2 mb-0.5"><span class="text-on-surface-variant/60">09:30:00</span><span class="px-1.5 py-0.5 rounded text-accent bg-accent/10 font-semibold">INFO</span></div><div class="text-on-surface-variant">手动触发工作流 #WF-2025007</div></div>
+                    <div class="p-2 rounded bg-surface-container/50"><div class="flex items-center gap-2 mb-0.5"><span class="text-on-surface-variant/60">09:30:28</span><span class="px-1.5 py-0.5 rounded text-accent bg-accent/10 font-semibold">INFO</span></div><div class="text-on-surface-variant">数据准备完成</div></div>
+                    <div class="p-2 rounded bg-surface-container/50"><div class="flex items-center gap-2 mb-0.5"><span class="text-on-surface-variant/60">09:32:43</span><span class="px-1.5 py-0.5 rounded text-accent bg-accent/10 font-semibold">INFO</span></div><div class="text-on-surface-variant">特征工程完成，生成 256 维特征</div></div>
+                    <div class="p-2 rounded bg-error/10"><div class="flex items-center gap-2 mb-0.5"><span class="text-on-surface-variant/60">09:34:17</span><span class="px-1.5 py-0.5 rounded text-error bg-error/20 font-semibold log-error-glow">ERROR</span></div><div class="text-error log-error-glow">CUDA out of memory. Tried to allocate 2.4GB</div></div>
+                    <div class="p-2 rounded bg-error/10"><div class="flex items-center gap-2 mb-0.5"><span class="text-on-surface-variant/60">09:34:17</span><span class="px-1.5 py-0.5 rounded text-error bg-error/20 font-semibold log-error-glow">ERROR</span></div><div class="text-error log-error-glow">模型训练节点异常退出，工作流终止</div></div>
+                  </div>
+                </div>
+                <div class="col-span-1">
+                  <h4 class="text-sm font-semibold text-on-surface mb-3">资源使用</h4>
+                  <div class="space-y-4">
+                    <div><div class="flex items-center justify-between mb-1.5"><span class="text-xs text-on-surface-variant">CPU</span><span class="text-xs font-semibold text-on-surface-variant">12%</span></div><div class="w-full h-2 rounded-full bg-surface-container-high overflow-hidden"><div class="progress-bar-fill h-full rounded-full bg-gradient-to-r from-on-surface-variant/60 to-on-surface-variant" style="width: 12%"></div></div></div>
+                    <div><div class="flex items-center justify-between mb-1.5"><span class="text-xs text-on-surface-variant">GPU</span><span class="text-xs font-semibold text-error">OOM</span></div><div class="w-full h-2 rounded-full bg-surface-container-high overflow-hidden"><div class="progress-bar-fill h-full rounded-full bg-gradient-to-r from-error/80 to-error" style="width: 100%"></div></div></div>
+                    <div><div class="flex items-center justify-between mb-1.5"><span class="text-xs text-on-surface-variant">内存</span><span class="text-xs font-semibold text-on-surface-variant">89%</span></div><div class="w-full h-2 rounded-full bg-surface-container-high overflow-hidden"><div class="progress-bar-fill h-full rounded-full bg-gradient-to-r from-warning/80 to-warning" style="width: 89%"></div></div></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 实例列表-实例6：已完成 -->
+        <div class="instance-row border-t border-outline-variant/10" id="instance-row-6">
+          <div class="grid grid-cols-7 px-5 py-3.5 hover:bg-surface-container/30 transition-colors cursor-pointer items-center instance-header" data-instance="6">
+            <span class="text-sm font-medium text-primary">#WF-2025006</span>
+            <span class="text-sm text-on-surface">批量图像处理</span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-success"></span>
+              <span class="text-xs font-medium text-success">已完成</span>
+            </span>
+            <span class="text-sm text-on-surface-variant">2025-06-14 22:10</span>
+            <span class="text-sm text-on-surface-variant">15m 33s</span>
+            <span class="inline-flex items-center gap-1.5">
+              <i data-lucide="timer" class="w-3 h-3 text-on-surface-variant/60"></i>
+              <span class="text-xs text-on-surface-variant">定时触发</span>
+            </span>
+            <div class="flex items-center gap-2">
+              <button id="btn-detail-6" class="text-primary text-sm font-medium hover:underline">详情</button>
+              <button id="btn-rerun-6" class="text-on-surface-variant text-sm font-medium hover:underline">重新执行</button>
+            </div>
+          </div>
+          <div class="detail-panel" id="detail-panel-6">
+            <div class="px-5 py-4 bg-surface-container-lowest/50 border-t border-outline-variant/10">
+              <div class="grid grid-cols-3 gap-5">
+                <div class="col-span-1">
+                  <h4 class="text-sm font-semibold text-on-surface mb-3">节点执行状态</h4>
+                  <div class="space-y-2.5">
+                    <div class="flex items-center gap-3 p-2.5 rounded-lg bg-surface-container/50"><div class="w-6 h-6 rounded-full bg-success/20 flex items-center justify-center shrink-0"><i data-lucide="check" class="w-3 h-3 text-success"></i></div><div class="flex-1 min-w-0"><div class="text-xs font-medium text-on-surface">图像加载</div><div class="text-xs text-on-surface-variant">耗时 15s</div></div><span class="text-xs font-medium text-success">已完成</span></div>
+                    <div class="flex items-center gap-3 p-2.5 rounded-lg bg-surface-container/50"><div class="w-6 h-6 rounded-full bg-success/20 flex items-center justify-center shrink-0"><i data-lucide="check" class="w-3 h-3 text-success"></i></div><div class="flex-1 min-w-0"><div class="text-xs font-medium text-on-surface">图像增强</div><div class="text-xs text-on-surface-variant">耗时 3m 08s</div></div><span class="text-xs font-medium text-success">已完成</span></div>
+                    <div class="flex items-center gap-3 p-2.5 rounded-lg bg-surface-container/50"><div class="w-6 h-6 rounded-full bg-success/20 flex items-center justify-center shrink-0"><i data-lucide="check" class="w-3 h-3 text-success"></i></div><div class="flex-1 min-w-0"><div class="text-xs font-medium text-on-surface">目标检测</div><div class="text-xs text-on-surface-variant">耗时 8m 20s</div></div><span class="text-xs font-medium text-success">已完成</span></div>
+                    <div class="flex items-center gap-3 p-2.5 rounded-lg bg-surface-container/50"><div class="w-6 h-6 rounded-full bg-success/20 flex items-center justify-center shrink-0"><i data-lucide="check" class="w-3 h-3 text-success"></i></div><div class="flex-1 min-w-0"><div class="text-xs font-medium text-on-surface">特征提取</div><div class="text-xs text-on-surface-variant">耗时 2m 45s</div></div><span class="text-xs font-medium text-success">已完成</span></div>
+                    <div class="flex items-center gap-3 p-2.5 rounded-lg bg-surface-container/50"><div class="w-6 h-6 rounded-full bg-success/20 flex items-center justify-center shrink-0"><i data-lucide="check" class="w-3 h-3 text-success"></i></div><div class="flex-1 min-w-0"><div class="text-xs font-medium text-on-surface">结果汇总</div><div class="text-xs text-on-surface-variant">耗时 1m 05s</div></div><span class="text-xs font-medium text-success">已完成</span></div>
+                  </div>
+                </div>
+                <div class="col-span-1">
+                  <h4 class="text-sm font-semibold text-on-surface mb-3">执行日志</h4>
+                  <div class="space-y-2 font-mono text-xs">
+                    <div class="p-2 rounded bg-surface-container/50"><div class="flex items-center gap-2 mb-0.5"><span class="text-on-surface-variant/60">22:10:00</span><span class="px-1.5 py-0.5 rounded text-accent bg-accent/10 font-semibold">INFO</span></div><div class="text-on-surface-variant">定时触发工作流 #WF-2025006</div></div>
+                    <div class="p-2 rounded bg-surface-container/50"><div class="flex items-center gap-2 mb-0.5"><span class="text-on-surface-variant/60">22:10:15</span><span class="px-1.5 py-0.5 rounded text-accent bg-accent/10 font-semibold">INFO</span></div><div class="text-on-surface-variant">加载 3800 张图像</div></div>
+                    <div class="p-2 rounded bg-surface-container/50"><div class="flex items-center gap-2 mb-0.5"><span class="text-on-surface-variant/60">22:22:00</span><span class="px-1.5 py-0.5 rounded text-accent bg-accent/10 font-semibold">INFO</span></div><div class="text-on-surface-variant">全部节点执行完成</div></div>
+                    <div class="p-2 rounded bg-surface-container/50"><div class="flex items-center gap-2 mb-0.5"><span class="text-on-surface-variant/60">22:22:01</span><span class="px-1.5 py-0.5 rounded text-success bg-success/10 font-semibold">INFO</span></div><div class="text-on-surface-variant">结果已输出至数据中心</div></div>
+                    <div class="p-2 rounded bg-surface-container/50"><div class="flex items-center gap-2 mb-0.5"><span class="text-on-surface-variant/60">22:22:33</span><span class="px-1.5 py-0.5 rounded text-accent bg-accent/10 font-semibold">INFO</span></div><div class="text-on-surface-variant">工作流执行完成</div></div>
+                  </div>
+                </div>
+                <div class="col-span-1">
+                  <h4 class="text-sm font-semibold text-on-surface mb-3">资源使用</h4>
+                  <div class="space-y-4">
+                    <div><div class="flex items-center justify-between mb-1.5"><span class="text-xs text-on-surface-variant">CPU</span><span class="text-xs font-semibold text-on-surface-variant">28%</span></div><div class="w-full h-2 rounded-full bg-surface-container-high overflow-hidden"><div class="progress-bar-fill h-full rounded-full bg-gradient-to-r from-on-surface-variant/60 to-on-surface-variant" style="width: 28%"></div></div></div>
+                    <div><div class="flex items-center justify-between mb-1.5"><span class="text-xs text-on-surface-variant">GPU</span><span class="text-xs font-semibold text-on-surface-variant">45%</span></div><div class="w-full h-2 rounded-full bg-surface-container-high overflow-hidden"><div class="progress-bar-fill h-full rounded-full bg-gradient-to-r from-on-surface-variant/60 to-on-surface-variant" style="width: 45%"></div></div></div>
+                    <div><div class="flex items-center justify-between mb-1.5"><span class="text-xs text-on-surface-variant">内存</span><span class="text-xs font-semibold text-on-surface-variant">38%</span></div><div class="w-full h-2 rounded-full bg-surface-container-high overflow-hidden"><div class="progress-bar-fill h-full rounded-full bg-gradient-to-r from-on-surface-variant/60 to-on-surface-variant" style="width: 38%"></div></div></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 实例列表-实例7：已停止 -->
+        <div class="instance-row border-t border-outline-variant/10" id="instance-row-7">
+          <div class="grid grid-cols-7 px-5 py-3.5 hover:bg-surface-container/30 transition-colors cursor-pointer items-center instance-header" data-instance="7">
+            <span class="text-sm font-medium text-primary">#WF-2025005</span>
+            <span class="text-sm text-on-surface">数据标注自动化</span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-on-surface-variant/40"></span>
+              <span class="text-xs font-medium text-on-surface-variant">已停止</span>
+            </span>
+            <span class="text-sm text-on-surface-variant">2025-06-14 18:45</span>
+            <span class="text-sm text-on-surface-variant">2m 10s</span>
+            <span class="inline-flex items-center gap-1.5">
+              <i data-lucide="webhook" class="w-3 h-3 text-on-surface-variant/60"></i>
+              <span class="text-xs text-on-surface-variant">API触发</span>
+            </span>
+            <div class="flex items-center gap-2">
+              <button id="btn-detail-7" class="text-primary text-sm font-medium hover:underline">详情</button>
+              <button id="btn-rerun-7" class="text-on-surface-variant text-sm font-medium hover:underline">重新执行</button>
+            </div>
+          </div>
+          <div class="detail-panel" id="detail-panel-7">
+            <div class="px-5 py-4 bg-surface-container-lowest/50 border-t border-outline-variant/10">
+              <div class="grid grid-cols-3 gap-5">
+                <div class="col-span-1">
+                  <h4 class="text-sm font-semibold text-on-surface mb-3">节点执行状态</h4>
+                  <div class="space-y-2.5">
+                    <div class="flex items-center gap-3 p-2.5 rounded-lg bg-surface-container/50"><div class="w-6 h-6 rounded-full bg-success/20 flex items-center justify-center shrink-0"><i data-lucide="check" class="w-3 h-3 text-success"></i></div><div class="flex-1 min-w-0"><div class="text-xs font-medium text-on-surface">数据拉取</div><div class="text-xs text-on-surface-variant">耗时 1m 50s</div></div><span class="text-xs font-medium text-success">已完成</span></div>
+                    <div class="flex items-center gap-3 p-2.5 rounded-lg bg-surface-container/30"><div class="w-6 h-6 rounded-full bg-on-surface-variant/20 flex items-center justify-center shrink-0"><i data-lucide="square" class="w-3 h-3 text-on-surface-variant/60"></i></div><div class="flex-1 min-w-0"><div class="text-xs font-medium text-on-surface-variant">预标注</div><div class="text-xs text-on-surface-variant/50">运行 20s 后被手动停止</div></div><span class="text-xs font-medium text-on-surface-variant">已停止</span></div>
+                    <div class="flex items-center gap-3 p-2.5 rounded-lg bg-surface-container/30"><div class="w-6 h-6 rounded-full bg-surface-container-high flex items-center justify-center shrink-0"><i data-lucide="circle" class="w-3 h-3 text-on-surface-variant/40"></i></div><div class="flex-1 min-w-0"><div class="text-xs font-medium text-on-surface-variant/60">质量校验</div><div class="text-xs text-on-surface-variant/40">未执行</div></div><span class="text-xs font-medium text-on-surface-variant/40">未执行</span></div>
+                    <div class="flex items-center gap-3 p-2.5 rounded-lg bg-surface-container/30"><div class="w-6 h-6 rounded-full bg-surface-container-high flex items-center justify-center shrink-0"><i data-lucide="circle" class="w-3 h-3 text-on-surface-variant/40"></i></div><div class="flex-1 min-w-0"><div class="text-xs font-medium text-on-surface-variant/60">人工复核</div><div class="text-xs text-on-surface-variant/40">未执行</div></div><span class="text-xs font-medium text-on-surface-variant/40">未执行</span></div>
+                    <div class="flex items-center gap-3 p-2.5 rounded-lg bg-surface-container/30"><div class="w-6 h-6 rounded-full bg-surface-container-high flex items-center justify-center shrink-0"><i data-lucide="circle" class="w-3 h-3 text-on-surface-variant/40"></i></div><div class="flex-1 min-w-0"><div class="text-xs font-medium text-on-surface-variant/60">标注输出</div><div class="text-xs text-on-surface-variant/40">未执行</div></div><span class="text-xs font-medium text-on-surface-variant/40">未执行</span></div>
+                  </div>
+                </div>
+                <div class="col-span-1">
+                  <h4 class="text-sm font-semibold text-on-surface mb-3">执行日志</h4>
+                  <div class="space-y-2 font-mono text-xs">
+                    <div class="p-2 rounded bg-surface-container/50"><div class="flex items-center gap-2 mb-0.5"><span class="text-on-surface-variant/60">18:45:00</span><span class="px-1.5 py-0.5 rounded text-accent bg-accent/10 font-semibold">INFO</span></div><div class="text-on-surface-variant">API请求触发工作流 #WF-2025005</div></div>
+                    <div class="p-2 rounded bg-surface-container/50"><div class="flex items-center gap-2 mb-0.5"><span class="text-on-surface-variant/60">18:46:50</span><span class="px-1.5 py-0.5 rounded text-accent bg-accent/10 font-semibold">INFO</span></div><div class="text-on-surface-variant">数据拉取完成</div></div>
+                    <div class="p-2 rounded bg-surface-container/50"><div class="flex items-center gap-2 mb-0.5"><span class="text-on-surface-variant/60">18:47:10</span><span class="px-1.5 py-0.5 rounded text-warning bg-warning/10 font-semibold">WARN</span></div><div class="text-on-surface-variant">收到手动停止指令，工作流终止</div></div>
+                    <div class="p-2 rounded bg-surface-container/50"><div class="flex items-center gap-2 mb-0.5"><span class="text-on-surface-variant/60">18:47:10</span><span class="px-1.5 py-0.5 rounded text-on-surface-variant/60 bg-on-surface-variant/10 font-semibold">STOP</span></div><div class="text-on-surface-variant">工作流实例已停止</div></div>
+                    <div class="p-2 rounded bg-surface-container/30"><div class="flex items-center gap-2 mb-0.5"><span class="text-on-surface-variant/40">--:--:--</span><span class="px-1.5 py-0.5 rounded text-on-surface-variant/30 bg-on-surface-variant/5 font-semibold">--</span></div><div class="text-on-surface-variant/30">无更多日志</div></div>
+                  </div>
+                </div>
+                <div class="col-span-1">
+                  <h4 class="text-sm font-semibold text-on-surface mb-3">资源使用</h4>
+                  <div class="space-y-4">
+                    <div><div class="flex items-center justify-between mb-1.5"><span class="text-xs text-on-surface-variant">CPU</span><span class="text-xs font-semibold text-on-surface-variant">0%</span></div><div class="w-full h-2 rounded-full bg-surface-container-high overflow-hidden"><div class="progress-bar-fill h-full rounded-full bg-gradient-to-r from-on-surface-variant/60 to-on-surface-variant" style="width: 0%"></div></div></div>
+                    <div><div class="flex items-center justify-between mb-1.5"><span class="text-xs text-on-surface-variant">GPU</span><span class="text-xs font-semibold text-on-surface-variant">0%</span></div><div class="w-full h-2 rounded-full bg-surface-container-high overflow-hidden"><div class="progress-bar-fill h-full rounded-full bg-gradient-to-r from-on-surface-variant/60 to-on-surface-variant" style="width: 0%"></div></div></div>
+                    <div><div class="flex items-center justify-between mb-1.5"><span class="text-xs text-on-surface-variant">内存</span><span class="text-xs font-semibold text-on-surface-variant">5%</span></div><div class="w-full h-2 rounded-full bg-surface-container-high overflow-hidden"><div class="progress-bar-fill h-full rounded-full bg-gradient-to-r from-on-surface-variant/60 to-on-surface-variant" style="width: 5%"></div></div></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 实例列表-实例8：已完成 -->
+        <div class="instance-row border-t border-outline-variant/10" id="instance-row-8">
+          <div class="grid grid-cols-7 px-5 py-3.5 hover:bg-surface-container/30 transition-colors cursor-pointer items-center instance-header" data-instance="8">
+            <span class="text-sm font-medium text-primary">#WF-2025004</span>
+            <span class="text-sm text-on-surface">模型训练流水线</span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-success"></span>
+              <span class="text-xs font-medium text-success">已完成</span>
+            </span>
+            <span class="text-sm text-on-surface-variant">2025-06-14 16:20</span>
+            <span class="text-sm text-on-surface-variant">2h 15m</span>
+            <span class="inline-flex items-center gap-1.5">
+              <i data-lucide="mouse-pointer-click" class="w-3 h-3 text-on-surface-variant/60"></i>
+              <span class="text-xs text-on-surface-variant">手动触发</span>
+            </span>
+            <div class="flex items-center gap-2">
+              <button id="btn-detail-8" class="text-primary text-sm font-medium hover:underline">详情</button>
+              <button id="btn-rerun-8" class="text-on-surface-variant text-sm font-medium hover:underline">重新执行</button>
+            </div>
+          </div>
+          <div class="detail-panel" id="detail-panel-8">
+            <div class="px-5 py-4 bg-surface-container-lowest/50 border-t border-outline-variant/10">
+              <div class="grid grid-cols-3 gap-5">
+                <div class="col-span-1">
+                  <h4 class="text-sm font-semibold text-on-surface mb-3">节点执行状态</h4>
+                  <div class="space-y-2.5">
+                    <div class="flex items-center gap-3 p-2.5 rounded-lg bg-surface-container/50"><div class="w-6 h-6 rounded-full bg-success/20 flex items-center justify-center shrink-0"><i data-lucide="check" class="w-3 h-3 text-success"></i></div><div class="flex-1 min-w-0"><div class="text-xs font-medium text-on-surface">数据准备</div><div class="text-xs text-on-surface-variant">耗时 5m 20s</div></div><span class="text-xs font-medium text-success">已完成</span></div>
+                    <div class="flex items-center gap-3 p-2.5 rounded-lg bg-surface-container/50"><div class="w-6 h-6 rounded-full bg-success/20 flex items-center justify-center shrink-0"><i data-lucide="check" class="w-3 h-3 text-success"></i></div><div class="flex-1 min-w-0"><div class="text-xs font-medium text-on-surface">特征工程</div><div class="text-xs text-on-surface-variant">耗时 18m 45s</div></div><span class="text-xs font-medium text-success">已完成</span></div>
+                    <div class="flex items-center gap-3 p-2.5 rounded-lg bg-surface-container/50"><div class="w-6 h-6 rounded-full bg-success/20 flex items-center justify-center shrink-0"><i data-lucide="check" class="w-3 h-3 text-success"></i></div><div class="flex-1 min-w-0"><div class="text-xs font-medium text-on-surface">模型训练</div><div class="text-xs text-on-surface-variant">耗时 1h 28m</div></div><span class="text-xs font-medium text-success">已完成</span></div>
+                    <div class="flex items-center gap-3 p-2.5 rounded-lg bg-surface-container/50"><div class="w-6 h-6 rounded-full bg-success/20 flex items-center justify-center shrink-0"><i data-lucide="check" class="w-3 h-3 text-success"></i></div><div class="flex-1 min-w-0"><div class="text-xs font-medium text-on-surface">模型评估</div><div class="text-xs text-on-surface-variant">耗时 12m 30s</div></div><span class="text-xs font-medium text-success">已完成</span></div>
+                    <div class="flex items-center gap-3 p-2.5 rounded-lg bg-surface-container/50"><div class="w-6 h-6 rounded-full bg-success/20 flex items-center justify-center shrink-0"><i data-lucide="check" class="w-3 h-3 text-success"></i></div><div class="flex-1 min-w-0"><div class="text-xs font-medium text-on-surface">模型注册</div><div class="text-xs text-on-surface-variant">耗时 10m 00s</div></div><span class="text-xs font-medium text-success">已完成</span></div>
+                  </div>
+                </div>
+                <div class="col-span-1">
+                  <h4 class="text-sm font-semibold text-on-surface mb-3">执行日志</h4>
+                  <div class="space-y-2 font-mono text-xs">
+                    <div class="p-2 rounded bg-surface-container/50"><div class="flex items-center gap-2 mb-0.5"><span class="text-on-surface-variant/60">16:20:00</span><span class="px-1.5 py-0.5 rounded text-accent bg-accent/10 font-semibold">INFO</span></div><div class="text-on-surface-variant">手动触发工作流 #WF-2025004</div></div>
+                    <div class="p-2 rounded bg-surface-container/50"><div class="flex items-center gap-2 mb-0.5"><span class="text-on-surface-variant/60">16:25:20</span><span class="px-1.5 py-0.5 rounded text-accent bg-accent/10 font-semibold">INFO</span></div><div class="text-on-surface-variant">数据准备完成，训练集 12000 条</div></div>
+                    <div class="p-2 rounded bg-surface-container/50"><div class="flex items-center gap-2 mb-0.5"><span class="text-on-surface-variant/60">17:44:05</span><span class="px-1.5 py-0.5 rounded text-accent bg-accent/10 font-semibold">INFO</span></div><div class="text-on-surface-variant">特征工程完成，256 维特征</div></div>
+                    <div class="p-2 rounded bg-surface-container/50"><div class="flex items-center gap-2 mb-0.5"><span class="text-on-surface-variant/60">19:12:35</span><span class="px-1.5 py-0.5 rounded text-accent bg-accent/10 font-semibold">INFO</span></div><div class="text-on-surface-variant">模型训练完成，mAP@0.5 = 0.892</div></div>
+                    <div class="p-2 rounded bg-surface-container/50"><div class="flex items-center gap-2 mb-0.5"><span class="text-on-surface-variant/60">18:35:00</span><span class="px-1.5 py-0.5 rounded text-success bg-success/10 font-semibold">INFO</span></div><div class="text-on-surface-variant">模型已注册至模型库</div></div>
+                  </div>
+                </div>
+                <div class="col-span-1">
+                  <h4 class="text-sm font-semibold text-on-surface mb-3">资源使用</h4>
+                  <div class="space-y-4">
+                    <div><div class="flex items-center justify-between mb-1.5"><span class="text-xs text-on-surface-variant">CPU</span><span class="text-xs font-semibold text-on-surface-variant">22%</span></div><div class="w-full h-2 rounded-full bg-surface-container-high overflow-hidden"><div class="progress-bar-fill h-full rounded-full bg-gradient-to-r from-on-surface-variant/60 to-on-surface-variant" style="width: 22%"></div></div></div>
+                    <div><div class="flex items-center justify-between mb-1.5"><span class="text-xs text-on-surface-variant">GPU</span><span class="text-xs font-semibold text-on-surface-variant">38%</span></div><div class="w-full h-2 rounded-full bg-surface-container-high overflow-hidden"><div class="progress-bar-fill h-full rounded-full bg-gradient-to-r from-on-surface-variant/60 to-on-surface-variant" style="width: 38%"></div></div></div>
+                    <div><div class="flex items-center justify-between mb-1.5"><span class="text-xs text-on-surface-variant">内存</span><span class="text-xs font-semibold text-on-surface-variant">31%</span></div><div class="w-full h-2 rounded-full bg-surface-container-high overflow-hidden"><div class="progress-bar-fill h-full rounded-full bg-gradient-to-r from-on-surface-variant/60 to-on-surface-variant" style="width: 31%"></div></div></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== 流程模板快速入口区 ===== -->
+      <div class="mb-4">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-base font-semibold text-on-surface">流程模板快速入口</h2>
+          <a href="workflow-designer.html" class="text-sm text-primary font-medium hover:underline inline-flex items-center gap-1">
+            查看全部模板 <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+          </a>
+        </div>
+        <div class="grid grid-cols-4 gap-4">
+          <!-- 模板卡片1-视频自动循环检测 -->
+          <div id="template-card-1" class="glass rounded-xl p-5 hover:shadow-glow-primary transition-all group cursor-pointer">
+            <div class="flex items-center gap-3 mb-3">
+              <div class="w-10 h-10 rounded-lg bg-accent/15 flex items-center justify-center">
+                <i data-lucide="video" class="w-5 h-5 text-accent"></i>
+              </div>
+              <div>
+                <h3 class="text-sm font-semibold text-on-surface">视频自动循环检测</h3>
+                <span class="text-xs text-on-surface-variant">已使用 128 次</span>
+              </div>
+            </div>
+            <p class="text-xs text-on-surface-variant mb-4 leading-relaxed">自动检测视频中的循环片段，支持多格式输入，输出循环时间戳和置信度评分</p>
+            <button id="btn-use-template-1" class="w-full btn-gradient py-2 rounded-md text-sm opacity-0 group-hover:opacity-100 transition-opacity">
+              使用此模板
+            </button>
+          </div>
+          <!-- 模板卡片2-批量图像处理 -->
+          <div id="template-card-2" class="glass rounded-xl p-5 hover:shadow-glow-primary transition-all group cursor-pointer">
+            <div class="flex items-center gap-3 mb-3">
+              <div class="w-10 h-10 rounded-lg bg-success/15 flex items-center justify-center">
+                <i data-lucide="images" class="w-5 h-5 text-success"></i>
+              </div>
+              <div>
+                <h3 class="text-sm font-semibold text-on-surface">批量图像处理</h3>
+                <span class="text-xs text-on-surface-variant">已使用 256 次</span>
+              </div>
+            </div>
+            <p class="text-xs text-on-surface-variant mb-4 leading-relaxed">批量执行图像增强、目标检测与特征提取，支持自定义预处理和后处理节点</p>
+            <button id="btn-use-template-2" class="w-full btn-gradient py-2 rounded-md text-sm opacity-0 group-hover:opacity-100 transition-opacity">
+              使用此模板
+            </button>
+          </div>
+          <!-- 模板卡片3-模型训练流水线 -->
+          <div id="template-card-3" class="glass rounded-xl p-5 hover:shadow-glow-primary transition-all group cursor-pointer">
+            <div class="flex items-center gap-3 mb-3">
+              <div class="w-10 h-10 rounded-lg bg-primary/15 flex items-center justify-center">
+                <i data-lucide="brain-circuit" class="w-5 h-5 text-primary"></i>
+              </div>
+              <div>
+                <h3 class="text-sm font-semibold text-on-surface">模型训练流水线</h3>
+                <span class="text-xs text-on-surface-variant">已使用 89 次</span>
+              </div>
+            </div>
+            <p class="text-xs text-on-surface-variant mb-4 leading-relaxed">端到端模型训练流程，包含数据准备、特征工程、模型训练、评估与注册</p>
+            <button id="btn-use-template-3" class="w-full btn-gradient py-2 rounded-md text-sm opacity-0 group-hover:opacity-100 transition-opacity">
+              使用此模板
+            </button>
+          </div>
+          <!-- 模板卡片4-数据标注自动化 -->
+          <div id="template-card-4" class="glass rounded-xl p-5 hover:shadow-glow-primary transition-all group cursor-pointer">
+            <div class="flex items-center gap-3 mb-3">
+              <div class="w-10 h-10 rounded-lg bg-warning/15 flex items-center justify-center">
+                <i data-lucide="pen-tool" class="w-5 h-5 text-warning"></i>
+              </div>
+              <div>
+                <h3 class="text-sm font-semibold text-on-surface">数据标注自动化</h3>
+                <span class="text-xs text-on-surface-variant">已使用 175 次</span>
+              </div>
+            </div>
+            <p class="text-xs text-on-surface-variant mb-4 leading-relaxed">自动预标注与质量校验，支持人工复核环节，大幅提升标注效率</p>
+            <button id="btn-use-template-4" class="w-full btn-gradient py-2 rounded-md text-sm opacity-0 group-hover:opacity-100 transition-opacity">
+              使用此模板
+            </button>
+          </div>
+        </div>
+      </div>
+
+    </main>
+    <!-- @main-content:end -->
+  </div>
+
+  <script>
+    $(function() {
+
+      // ===== 展开/收起实例详情面板 =====
+      $('.instance-header').on('click', function() {
+        var instanceId = $(this).data('instance');
+        var panel = $('#detail-panel-' + instanceId);
+        var row = $('#instance-row-' + instanceId);
+
+        if (panel.hasClass('expanded')) {
+          panel.removeClass('expanded');
+          row.removeClass('bg-surface-container/20');
+        } else {
+          // 关闭其他已展开的面板
+          $('.detail-panel.expanded').removeClass('expanded');
+          $('.instance-row').removeClass('bg-surface-container/20');
+          // 展开当前面板
+          panel.addClass('expanded');
+          row.addClass('bg-surface-container/20');
+        }
+        // 重新创建图标以处理新显示的内容
+        lucide.createIcons();
+      });
+
+      // ===== 详情按钮点击 =====
+      $('[id^="btn-detail-"]').on('click', function(e) {
+        e.stopPropagation();
+        var instanceId = $(this).attr('id').replace('btn-detail-', '');
+        var panel = $('#detail-panel-' + instanceId);
+        var row = $('#instance-row-' + instanceId);
+
+        if (panel.hasClass('expanded')) {
+          panel.removeClass('expanded');
+          row.removeClass('bg-surface-container/20');
+        } else {
+          $('.detail-panel.expanded').removeClass('expanded');
+          $('.instance-row').removeClass('bg-surface-container/20');
+          panel.addClass('expanded');
+          row.addClass('bg-surface-container/20');
+        }
+        lucide.createIcons();
+      });
+
+      // ===== 停止按钮 =====
+      $('[id^="btn-stop-"]').on('click', function(e) {
+        e.stopPropagation();
+        var instanceId = $(this).attr('id').replace('btn-stop-', '');
+        // 停止实例 - 后续应实现：
+        // 1. 弹出确认对话框，确认是否停止该实例
+        // 2. 调用后端 API 停止实例
+        // 3. 更新该行状态为"已停止"（灰色）
+        // 4. 更新统计卡片中"运行中"数量 -1
+        console.log('停止实例 #' + instanceId + '，应弹出确认对话框后调用 API');
+      });
+
+      // ===== 重新执行按钮 =====
+      $('[id^="btn-rerun-"]').on('click', function(e) {
+        e.stopPropagation();
+        var instanceId = $(this).attr('id').replace('btn-rerun-', '');
+        // 重新执行 - 后续应实现：
+        // 1. 弹出确认对话框
+        // 2. 基于当前实例的工作流配置创建新实例
+        // 3. 跳转至新实例详情或刷新列表
+        console.log('重新执行实例 #' + instanceId + '，应创建新实例');
+      });
+
+      // ===== 刷新按钮 =====
+      $('#btn-refresh').on('click', function() {
+        // 刷新 - 后续应实现：
+        // 1. 调用后端 API 获取最新实例列表
+        // 2. 更新统计卡片数据
+        // 3. 更新实例列表
+        console.log('刷新实例列表数据');
+        // 简单的视觉反馈
+        var icon = $(this).find('i, [data-lucide]');
+        $(this).prop('disabled', true);
+        var btn = $(this);
+        setTimeout(function() {
+          btn.prop('disabled', false);
+        }, 1000);
+      });
+
+      // ===== 搜索输入 =====
+      $('#search-instances').on('input', function() {
+        var keyword = $(this).val().toLowerCase().trim();
+        // 搜索 - 后续应实现：
+        // 1. 根据关键字匹配实例ID或工作流名称
+        // 2. 显示/隐藏匹配的行
+        console.log('搜索关键字: ' + keyword);
+      });
+
+      // ===== 状态筛选 =====
+      $('#filter-status').on('change', function() {
+        var status = $(this).val();
+        // 筛选 - 后续应实现：
+        // 1. 根据状态值过滤实例列表
+        // 2. 显示/隐藏匹配的行
+        console.log('筛选状态: ' + status);
+      });
+
+      // ===== 使用模板按钮 =====
+      $('[id^="btn-use-template-"]').on('click', function(e) {
+        e.stopPropagation();
+        var templateId = $(this).attr('id').replace('btn-use-template-', '');
+        // 使用模板 - 跳转到流程设计器并预加载模板
+        window.location.href = 'workflow-designer.html?template=' + templateId;
+      });
+
+      // ===== 模板卡片点击 =====
+      $('[id^="template-card-"]').on('click', function() {
+        var templateId = $(this).attr('id').replace('template-card-', '');
+        window.location.href = 'workflow-designer.html?template=' + templateId;
+      });
+
+    });
+  </script>
+
+  <script>lucide.createIcons();</script>
+</body>
+
+</html>

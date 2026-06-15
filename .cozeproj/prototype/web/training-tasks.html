@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <link href="https://lf-code-agent.coze.cn/obj/x-ai-cn/fonts/google/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/jquery/jquery-3.7.1.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/lucide/lucide-1.11.0.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/tailwindcss/tailwindcss-browser-4.2.4.min.js"></script>
+
+  <style type="text/tailwindcss">
+    @theme {
+      /* === 品牌色 === */
+      --color-primary:              #7C5CFF;
+      --color-primary-container:    #9B82FF;
+      --color-on-primary:           #ffffff;
+      /* === 背景 / 表面 === */
+      --color-background:                 #070A14;
+      --color-surface-container-lowest:   #0C1022;
+      --color-surface:                    #111528;
+      --color-surface-container:          #181D35;
+      --color-surface-container-high:     #1E2442;
+      --color-surface-container-highest:  #252C4F;
+      /* === 文字 === */
+      --color-on-surface:           #F7FAFF;
+      --color-on-surface-variant:   #9AA7C7;
+      /* === 功能色 === */
+      --color-success:  #62FAD3;
+      --color-error:    #FF6B8A;
+      --color-warning:  #FFD166;
+      /* === 边框 === */
+      --color-outline:          rgba(255,255,255,0.15);
+      --color-outline-variant:  rgba(255,255,255,0.08);
+      /* === 强调色 === */
+      --color-accent: #69E7FF;
+      /* === 圆角 === */
+      --radius-sm:   0.375rem;
+      --radius-md:   0.5rem;
+      --radius-lg:   0.75rem;
+      --radius-xl:   1rem;
+      --radius-2xl:  1.25rem;
+      --radius-full: 9999px;
+      /* === 阴影 === */
+      --shadow-card:   0 2px 12px rgba(0,0,0,0.4);
+      --shadow-float:  0 10px 30px rgba(0,0,0,0.5);
+      --shadow-dialog: 0 25px 60px rgba(0,0,0,0.6);
+      /* === 霓虹发光 === */
+      --shadow-glow-primary: 0 0 20px rgba(124,92,255,0.3);
+      --shadow-glow-accent:  0 0 20px rgba(105,231,255,0.3);
+      --shadow-glow-success: 0 0 16px rgba(98,250,211,0.25);
+      /* === 字体 === */
+      --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+    }
+  </style>
+
+  <style>
+    /* 毛玻璃效果 */
+    .glass {
+      background: rgba(255,255,255,0.06);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    .glass-strong {
+      background: rgba(255,255,255,0.1);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+    /* 霓虹发光文字 */
+    .text-glow-primary { text-shadow: 0 0 12px rgba(124,92,255,0.5); }
+    .text-glow-accent { text-shadow: 0 0 12px rgba(105,231,255,0.5); }
+    .text-glow-success { text-shadow: 0 0 12px rgba(98,250,211,0.5); }
+    /* 状态呼吸灯 */
+    @keyframes pulse-glow {
+      0%, 100% { opacity: 1; box-shadow: 0 0 6px currentColor; }
+      50% { opacity: 0.5; box-shadow: 0 0 2px currentColor; }
+    }
+    .animate-pulse-glow { animation: pulse-glow 2s ease-in-out infinite; }
+    /* 渐变按钮 */
+    .btn-gradient {
+      background: linear-gradient(135deg, #7C5CFF 0%, #69E7FF 100%);
+      color: #fff;
+      font-weight: 600;
+      transition: all 0.2s;
+    }
+    .btn-gradient:hover {
+      box-shadow: 0 0 24px rgba(124,92,255,0.4);
+      transform: translateY(-1px);
+    }
+    /* 侧边栏激活态 */
+    .nav-active {
+      background: rgba(124,92,255,0.15);
+      color: #7C5CFF;
+      border-left: 2px solid #7C5CFF;
+    }
+    /* 滚动条 */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.2); }
+
+    /* 霓虹进度条 */
+    .neon-progress-bar {
+      background: linear-gradient(90deg, #7C5CFF, #69E7FF, #62FAD3);
+      box-shadow: 0 0 10px rgba(124,92,255,0.5), 0 0 20px rgba(105,231,255,0.3);
+      transition: width 0.6s ease;
+    }
+    .neon-progress-complete {
+      background: linear-gradient(90deg, #62FAD3, #69E7FF);
+      box-shadow: 0 0 8px rgba(98,250,211,0.4);
+    }
+
+    /* 训练中脉冲动画 */
+    @keyframes training-pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.6; }
+    }
+    .animate-training-pulse {
+      animation: training-pulse 2s ease-in-out infinite;
+    }
+
+    /* 统计卡片发光 */
+    .stat-card-glow-blue {
+      box-shadow: 0 0 24px rgba(105,231,255,0.15), inset 0 1px 0 rgba(105,231,255,0.1);
+    }
+    .stat-card-glow-green {
+      box-shadow: 0 0 24px rgba(98,250,211,0.15), inset 0 1px 0 rgba(98,250,211,0.1);
+    }
+    .stat-card-glow-yellow {
+      box-shadow: 0 0 24px rgba(255,209,102,0.15), inset 0 1px 0 rgba(255,209,102,0.1);
+    }
+    .stat-card-glow-red {
+      box-shadow: 0 0 24px rgba(255,107,138,0.15), inset 0 1px 0 rgba(255,107,138,0.1);
+    }
+
+    /* 卡片悬浮效果 */
+    .task-card {
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .task-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 30px rgba(0,0,0,0.4), 0 0 20px rgba(124,92,255,0.1);
+    }
+
+    /* 状态指示点脉冲 */
+    @keyframes dot-pulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.5); opacity: 0.5; }
+    }
+    .status-dot-pulse {
+      animation: dot-pulse 1.5s ease-in-out infinite;
+    }
+
+    /* 模态框动画 */
+    .modal-overlay {
+      transition: opacity 0.2s;
+    }
+    .modal-content {
+      transition: transform 0.2s, opacity 0.2s;
+    }
+  </style>
+
+  <!-- 图片兜底 -->
+  <script>
+    document.addEventListener('error', function (e) {
+      const img = e.target;
+      if (img.tagName !== 'IMG' || img.dataset.fallback) return;
+      img.dataset.fallback = '1';
+      const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const cat = img.getAttribute('data-category') || '其他';
+      const alt = img.getAttribute('alt') || '';
+      const label = esc(alt.length > 8 ? alt.slice(0, 8) + '…' : alt);
+      const icons = { '人物': '👤', '自然风景': '🏞', '动物': '🐾', '建筑城市': '🏙', '运动体育': '⚽', '交通工具': '🚗', '食物': '🍽', '服饰时尚': '👗', '商业科技': '💼', '游戏娱乐': '🎮', '艺术': '🎨', '其他': '🖼' };
+      const icon = icons[cat] || '🖼';
+      const w = img.width || 400, h = img.height || 300;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="%23111528"/><text x="50%" y="45%" text-anchor="middle" font-size="${Math.min(w, h) * 0.18}" dominant-baseline="central">${icon}</text><text x="50%" y="68%" text-anchor="middle" font-size="${Math.min(w, h) * 0.07}" fill="%239AA7C7" font-family="system-ui,sans-serif" dominant-baseline="central">${label}</text></svg>`;
+      img.src = 'data:image/svg+xml,' + svg;
+    }, true);
+  </script>
+</head>
+
+<body class="bg-background text-on-surface font-sans min-h-screen">
+
+  <!-- @nav:start 导航组件 -->
+  <!-- 顶部导航栏 -->
+  <header class="sticky top-0 z-50 h-14 flex items-center justify-between px-5 glass-strong">
+    <div class="flex items-center gap-3">
+      <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-primary to-accent flex items-center justify-center">
+        <i data-lucide="brain" class="w-4 h-4 text-white"></i>
+      </div>
+      <span class="font-bold text-base text-glow-primary">SmartAI 算法工厂</span>
+    </div>
+    <div class="flex items-center gap-4">
+      <button class="relative p-2 rounded-lg hover:bg-surface-container transition-colors">
+        <i data-lucide="bell" class="w-4 h-4 text-on-surface-variant"></i>
+        <span class="absolute top-1 right-1 w-2 h-2 rounded-full bg-error"></span>
+      </button>
+      <div class="flex items-center gap-2">
+        <div class="w-7 h-7 rounded-full bg-gradient-to-br from-primary to-accent flex items-center justify-center text-xs font-bold text-white">初</div>
+        <span class="text-sm text-on-surface-variant">小初</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="flex" style="height: calc(100vh - 3.5rem)">
+    <!-- 侧边栏 -->
+    <aside class="w-56 shrink-0 bg-surface-container-lowest overflow-y-auto border-r border-outline-variant/10">
+      <div class="p-3 space-y-1">
+        <!-- 工作台 -->
+        <div class="mb-2">
+          <a href="dashboard.html" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-sm font-medium transition-colors">
+            <i data-lucide="layout-dashboard" class="w-4 h-4"></i>工作台
+          </a>
+        </div>
+        <!-- 智能预检 -->
+        <div class="mb-1">
+          <div class="px-3 py-1.5 text-xs font-semibold text-on-surface-variant/60 uppercase tracking-wider">智能预检</div>
+          <a href="upload-detect.html" class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-sm font-medium transition-colors">
+            <i data-lucide="scan-search" class="w-4 h-4"></i>上传检测
+          </a>
+          <a href="detect-tasks.html" class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-sm font-medium transition-colors">
+            <i data-lucide="list-checks" class="w-4 h-4"></i>检测任务
+          </a>
+          <a href="data-center.html" class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-sm font-medium transition-colors">
+            <i data-lucide="chart-bar" class="w-4 h-4"></i>数据中心
+          </a>
+        </div>
+        <!-- 模型训练 -->
+        <div class="mb-1">
+          <div class="px-3 py-1.5 text-xs font-semibold text-on-surface-variant/60 uppercase tracking-wider">模型训练</div>
+          <a href="training-tasks.html" class="flex items-center gap-3 px-3 py-2 rounded-lg nav-active text-sm font-medium" aria-current="page">
+            <i data-lucide="flame" class="w-4 h-4"></i>训练任务
+          </a>
+          <a href="model-library.html" class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-sm font-medium transition-colors">
+            <i data-lucide="boxes" class="w-4 h-4"></i>模型库
+          </a>
+        </div>
+        <!-- 验证平台 -->
+        <div class="mb-1">
+          <div class="px-3 py-1.5 text-xs font-semibold text-on-surface-variant/60 uppercase tracking-wider">验证平台</div>
+          <a href="validation.html" class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-sm font-medium transition-colors">
+            <i data-lucide="shield-check" class="w-4 h-4"></i>模型验证
+          </a>
+        </div>
+        <!-- 标签系统 -->
+        <div class="mb-1">
+          <div class="px-3 py-1.5 text-xs font-semibold text-on-surface-variant/60 uppercase tracking-wider">标签系统</div>
+          <a href="label-management.html" class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-sm font-medium transition-colors">
+            <i data-lucide="tags" class="w-4 h-4"></i>标签管理
+          </a>
+        </div>
+        <!-- 智能工作流 -->
+        <div class="mb-1">
+          <div class="px-3 py-1.5 text-xs font-semibold text-on-surface-variant/60 uppercase tracking-wider">智能工作流</div>
+          <a href="workflow-designer.html" class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-sm font-medium transition-colors">
+            <i data-lucide="workflow" class="w-4 h-4"></i>流程设计器
+          </a>
+          <a href="workflow-instances.html" class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface text-sm font-medium transition-colors">
+            <i data-lucide="play-circle" class="w-4 h-4"></i>流程实例
+          </a>
+        </div>
+      </div>
+    </aside>
+    <!-- @nav:end 导航组件 -->
+
+    <!-- @main-content:start -->
+    <main class="flex-1 min-w-0 overflow-y-auto bg-background p-6">
+
+      <!-- 页面标题 -->
+      <div class="mb-6">
+        <h1 class="text-2xl font-bold text-on-surface text-glow-primary">训练任务</h1>
+        <p class="text-sm text-on-surface-variant mt-1">管理深度学习模型训练任务，监控训练进度与指标</p>
+      </div>
+
+      <!-- 顶部操作栏 -->
+      <div class="flex items-center justify-between gap-4 mb-6">
+        <div class="flex items-center gap-3 flex-1">
+          <!-- 搜索框 -->
+          <div class="relative flex-1 max-w-sm">
+            <i data-lucide="search" class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-on-surface-variant/50"></i>
+            <input id="search-input" type="text" placeholder="搜索训练任务名称..."
+                   class="w-full bg-surface-container border-none rounded-md pl-9 pr-3 py-2 text-sm
+                          text-on-surface placeholder:text-on-surface-variant/50
+                          focus:outline-none focus:ring-2 focus:ring-primary/30 transition-colors"/>
+          </div>
+          <!-- 状态筛选 -->
+          <div id="status-filter" class="flex items-center gap-1 bg-surface-container rounded-md p-1">
+            <button class="filter-btn px-3 py-1.5 rounded text-xs font-medium bg-primary/15 text-primary transition-colors" data-status="all">全部</button>
+            <button class="filter-btn px-3 py-1.5 rounded text-xs font-medium text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors" data-status="pending">待训练</button>
+            <button class="filter-btn px-3 py-1.5 rounded text-xs font-medium text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors" data-status="running">训练中</button>
+            <button class="filter-btn px-3 py-1.5 rounded text-xs font-medium text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors" data-status="completed">已完成</button>
+            <button class="filter-btn px-3 py-1.5 rounded text-xs font-medium text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors" data-status="paused">已暂停</button>
+            <button class="filter-btn px-3 py-1.5 rounded text-xs font-medium text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors" data-status="failed">失败</button>
+          </div>
+        </div>
+        <!-- 新建训练任务按钮 -->
+        <button id="btn-create-task" class="btn-gradient px-5 py-2.5 rounded-lg text-sm inline-flex items-center gap-2 shrink-0">
+          <i data-lucide="plus" class="w-4 h-4"></i>新建训练任务
+        </button>
+      </div>
+
+      <!-- 训练统计卡片 -->
+      <div class="grid grid-cols-4 gap-4 mb-8">
+        <!-- 统计-训练中 -->
+        <div class="glass rounded-xl p-4 stat-card-glow-blue">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-medium text-accent/80 uppercase tracking-wide">训练中</span>
+            <div class="w-8 h-8 rounded-lg bg-accent/10 flex items-center justify-center">
+              <i data-lucide="loader" class="w-4 h-4 text-accent"></i>
+            </div>
+          </div>
+          <div class="text-3xl font-bold text-accent text-glow-accent">3</div>
+          <div class="text-xs text-on-surface-variant mt-1">正在运行</div>
+        </div>
+        <!-- 统计-已完成 -->
+        <div class="glass rounded-xl p-4 stat-card-glow-green">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-medium text-success/80 uppercase tracking-wide">已完成</span>
+            <div class="w-8 h-8 rounded-lg bg-success/10 flex items-center justify-center">
+              <i data-lucide="check-circle-2" class="w-4 h-4 text-success"></i>
+            </div>
+          </div>
+          <div class="text-3xl font-bold text-success text-glow-success">15</div>
+          <div class="text-xs text-on-surface-variant mt-1">训练完成</div>
+        </div>
+        <!-- 统计-待训练 -->
+        <div class="glass rounded-xl p-4 stat-card-glow-yellow">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-medium text-warning/80 uppercase tracking-wide">待训练</span>
+            <div class="w-8 h-8 rounded-lg bg-warning/10 flex items-center justify-center">
+              <i data-lucide="clock" class="w-4 h-4 text-warning"></i>
+            </div>
+          </div>
+          <div class="text-3xl font-bold text-warning" style="text-shadow: 0 0 12px rgba(255,209,102,0.5);">2</div>
+          <div class="text-xs text-on-surface-variant mt-1">等待启动</div>
+        </div>
+        <!-- 统计-失败 -->
+        <div class="glass rounded-xl p-4 stat-card-glow-red">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-medium text-error/80 uppercase tracking-wide">失败</span>
+            <div class="w-8 h-8 rounded-lg bg-error/10 flex items-center justify-center">
+              <i data-lucide="alert-circle" class="w-4 h-4 text-error"></i>
+            </div>
+          </div>
+          <div class="text-3xl font-bold text-error" style="text-shadow: 0 0 12px rgba(255,107,138,0.5);">1</div>
+          <div class="text-xs text-on-surface-variant mt-1">需要排查</div>
+        </div>
+      </div>
+
+      <!-- 训练任务卡片列表 -->
+      <div id="task-list" class="grid grid-cols-2 gap-4">
+
+        <!-- 列表-任务1：训练中 -->
+        <div class="task-card glass rounded-xl p-5" data-status="running" data-name="YOLOv8-车辆检测优化">
+          <div class="flex items-start justify-between mb-3">
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-2 mb-1">
+                <h3 class="text-base font-semibold text-on-surface truncate">YOLOv8-车辆检测优化</h3>
+                <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-sm text-xs font-medium bg-accent/15 text-accent shrink-0">
+                  <span class="w-1.5 h-1.5 rounded-full bg-accent status-dot-pulse"></span>训练中
+                </span>
+              </div>
+              <div class="flex items-center gap-2 mt-1.5">
+                <span class="px-2 py-0.5 rounded text-xs font-medium bg-primary/15 text-primary-container">YOLOv8</span>
+                <span class="px-2 py-0.5 rounded text-xs font-medium bg-surface-container-high text-on-surface-variant">A100 x2</span>
+              </div>
+            </div>
+          </div>
+          <!-- 进度条 -->
+          <div class="mb-3">
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-xs text-on-surface-variant">训练进度</span>
+              <span class="text-xs font-semibold text-accent animate-training-pulse">42%</span>
+            </div>
+            <div class="w-full h-2 bg-surface-container rounded-full overflow-hidden">
+              <div class="neon-progress-bar h-full rounded-full" style="width: 42%"></div>
+            </div>
+          </div>
+          <!-- 训练指标mini卡 -->
+          <div class="grid grid-cols-3 gap-2 mb-3">
+            <div class="bg-surface-container/60 rounded-md px-2 py-1.5 text-center">
+              <div class="text-xs text-on-surface-variant">Loss</div>
+              <div class="text-sm font-semibold text-on-surface">0.032</div>
+            </div>
+            <div class="bg-surface-container/60 rounded-md px-2 py-1.5 text-center">
+              <div class="text-xs text-on-surface-variant">mAP</div>
+              <div class="text-sm font-semibold text-on-surface">0.87</div>
+            </div>
+            <div class="bg-surface-container/60 rounded-md px-2 py-1.5 text-center">
+              <div class="text-xs text-on-surface-variant">Epoch</div>
+              <div class="text-sm font-semibold text-on-surface">84/200</div>
+            </div>
+          </div>
+          <!-- 底部：时间 + 操作 -->
+          <div class="flex items-center justify-between">
+            <span class="text-xs text-on-surface-variant">2024-12-15 14:30</span>
+            <div class="flex items-center gap-2">
+              <button id="btn-view-1" class="px-2.5 py-1 rounded text-xs font-medium text-primary hover:bg-primary/10 transition-colors" data-id="1">查看详情</button>
+              <button id="btn-pause-1" class="px-2.5 py-1 rounded text-xs font-medium text-warning hover:bg-warning/10 transition-colors" data-id="1">暂停</button>
+              <button id="btn-stop-1" class="px-2.5 py-1 rounded text-xs font-medium text-error hover:bg-error/10 transition-colors" data-id="1">停止</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 列表-任务2：训练中 -->
+        <div class="task-card glass rounded-xl p-5" data-status="running" data-name="烟火识别模型v3">
+          <div class="flex items-start justify-between mb-3">
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-2 mb-1">
+                <h3 class="text-base font-semibold text-on-surface truncate">烟火识别模型v3</h3>
+                <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-sm text-xs font-medium bg-accent/15 text-accent shrink-0">
+                  <span class="w-1.5 h-1.5 rounded-full bg-accent status-dot-pulse"></span>训练中
+                </span>
+              </div>
+              <div class="flex items-center gap-2 mt-1.5">
+                <span class="px-2 py-0.5 rounded text-xs font-medium bg-primary/15 text-primary-container">YOLOv5</span>
+                <span class="px-2 py-0.5 rounded text-xs font-medium bg-surface-container-high text-on-surface-variant">A100 x1</span>
+              </div>
+            </div>
+          </div>
+          <!-- 进度条 -->
+          <div class="mb-3">
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-xs text-on-surface-variant">训练进度</span>
+              <span class="text-xs font-semibold text-accent animate-training-pulse">78%</span>
+            </div>
+            <div class="w-full h-2 bg-surface-container rounded-full overflow-hidden">
+              <div class="neon-progress-bar h-full rounded-full" style="width: 78%"></div>
+            </div>
+          </div>
+          <!-- 训练指标mini卡 -->
+          <div class="grid grid-cols-3 gap-2 mb-3">
+            <div class="bg-surface-container/60 rounded-md px-2 py-1.5 text-center">
+              <div class="text-xs text-on-surface-variant">Loss</div>
+              <div class="text-sm font-semibold text-on-surface">0.018</div>
+            </div>
+            <div class="bg-surface-container/60 rounded-md px-2 py-1.5 text-center">
+              <div class="text-xs text-on-surface-variant">mAP</div>
+              <div class="text-sm font-semibold text-on-surface">0.92</div>
+            </div>
+            <div class="bg-surface-container/60 rounded-md px-2 py-1.5 text-center">
+              <div class="text-xs text-on-surface-variant">Epoch</div>
+              <div class="text-sm font-semibold text-on-surface">156/200</div>
+            </div>
+          </div>
+          <!-- 底部：时间 + 操作 -->
+          <div class="flex items-center justify-between">
+            <span class="text-xs text-on-surface-variant">2024-12-14 09:15</span>
+            <div class="flex items-center gap-2">
+              <button id="btn-view-2" class="px-2.5 py-1 rounded text-xs font-medium text-primary hover:bg-primary/10 transition-colors" data-id="2">查看详情</button>
+              <button id="btn-pause-2" class="px-2.5 py-1 rounded text-xs font-medium text-warning hover:bg-warning/10 transition-colors" data-id="2">暂停</button>
+              <button id="btn-stop-2" class="px-2.5 py-1 rounded text-xs font-medium text-error hover:bg-error/10 transition-colors" data-id="2">停止</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 列表-任务3：已完成 -->
+        <div class="task-card glass rounded-xl p-5" data-status="completed" data-name="安全帽检测v2.1">
+          <div class="flex items-start justify-between mb-3">
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-2 mb-1">
+                <h3 class="text-base font-semibold text-on-surface truncate">安全帽检测v2.1</h3>
+                <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-sm text-xs font-medium bg-success/15 text-success shrink-0">
+                  <span class="w-1.5 h-1.5 rounded-full bg-success"></span>已完成
+                </span>
+              </div>
+              <div class="flex items-center gap-2 mt-1.5">
+                <span class="px-2 py-0.5 rounded text-xs font-medium bg-primary/15 text-primary-container">YOLOv8</span>
+                <span class="px-2 py-0.5 rounded text-xs font-medium bg-surface-container-high text-on-surface-variant">V100 x2</span>
+              </div>
+            </div>
+          </div>
+          <!-- 进度条 -->
+          <div class="mb-3">
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-xs text-on-surface-variant">训练进度</span>
+              <span class="text-xs font-semibold text-success">100%</span>
+            </div>
+            <div class="w-full h-2 bg-surface-container rounded-full overflow-hidden">
+              <div class="neon-progress-complete h-full rounded-full" style="width: 100%"></div>
+            </div>
+          </div>
+          <!-- 训练指标mini卡 -->
+          <div class="grid grid-cols-3 gap-2 mb-3">
+            <div class="bg-surface-container/60 rounded-md px-2 py-1.5 text-center">
+              <div class="text-xs text-on-surface-variant">Loss</div>
+              <div class="text-sm font-semibold text-on-surface">0.012</div>
+            </div>
+            <div class="bg-surface-container/60 rounded-md px-2 py-1.5 text-center">
+              <div class="text-xs text-on-surface-variant">mAP</div>
+              <div class="text-sm font-semibold text-success">0.95</div>
+            </div>
+            <div class="bg-surface-container/60 rounded-md px-2 py-1.5 text-center">
+              <div class="text-xs text-on-surface-variant">Epoch</div>
+              <div class="text-sm font-semibold text-on-surface">200/200</div>
+            </div>
+          </div>
+          <!-- 底部：时间 + 操作 -->
+          <div class="flex items-center justify-between">
+            <span class="text-xs text-on-surface-variant">2024-12-10 16:00</span>
+            <div class="flex items-center gap-2">
+              <button id="btn-view-3" class="px-2.5 py-1 rounded text-xs font-medium text-primary hover:bg-primary/10 transition-colors" data-id="3">查看详情</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 列表-任务4：已完成 -->
+        <div class="task-card glass rounded-xl p-5" data-status="completed" data-name="行人重识别模型">
+          <div class="flex items-start justify-between mb-3">
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-2 mb-1">
+                <h3 class="text-base font-semibold text-on-surface truncate">行人重识别模型</h3>
+                <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-sm text-xs font-medium bg-success/15 text-success shrink-0">
+                  <span class="w-1.5 h-1.5 rounded-full bg-success"></span>已完成
+                </span>
+              </div>
+              <div class="flex items-center gap-2 mt-1.5">
+                <span class="px-2 py-0.5 rounded text-xs font-medium bg-primary/15 text-primary-container">ResNet50</span>
+                <span class="px-2 py-0.5 rounded text-xs font-medium bg-surface-container-high text-on-surface-variant">A100 x4</span>
+              </div>
+            </div>
+          </div>
+          <!-- 进度条 -->
+          <div class="mb-3">
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-xs text-on-surface-variant">训练进度</span>
+              <span class="text-xs font-semibold text-success">100%</span>
+            </div>
+            <div class="w-full h-2 bg-surface-container rounded-full overflow-hidden">
+              <div class="neon-progress-complete h-full rounded-full" style="width: 100%"></div>
+            </div>
+          </div>
+          <!-- 训练指标mini卡 -->
+          <div class="grid grid-cols-3 gap-2 mb-3">
+            <div class="bg-surface-container/60 rounded-md px-2 py-1.5 text-center">
+              <div class="text-xs text-on-surface-variant">Loss</div>
+              <div class="text-sm font-semibold text-on-surface">0.025</div>
+            </div>
+            <div class="bg-surface-container/60 rounded-md px-2 py-1.5 text-center">
+              <div class="text-xs text-on-surface-variant">mAP</div>
+              <div class="text-sm font-semibold text-success">0.89</div>
+            </div>
+            <div class="bg-surface-container/60 rounded-md px-2 py-1.5 text-center">
+              <div class="text-xs text-on-surface-variant">Epoch</div>
+              <div class="text-sm font-semibold text-on-surface">150/150</div>
+            </div>
+          </div>
+          <!-- 底部：时间 + 操作 -->
+          <div class="flex items-center justify-between">
+            <span class="text-xs text-on-surface-variant">2024-12-08 11:20</span>
+            <div class="flex items-center gap-2">
+              <button id="btn-view-4" class="px-2.5 py-1 rounded text-xs font-medium text-primary hover:bg-primary/10 transition-colors" data-id="4">查看详情</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 列表-任务5：待训练 -->
+        <div class="task-card glass rounded-xl p-5" data-status="pending" data-name="缺陷检测-YOLOv5s">
+          <div class="flex items-start justify-between mb-3">
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-2 mb-1">
+                <h3 class="text-base font-semibold text-on-surface truncate">缺陷检测-YOLOv5s</h3>
+                <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-sm text-xs font-medium bg-warning/15 text-warning shrink-0">
+                  <span class="w-1.5 h-1.5 rounded-full bg-warning"></span>待训练
+                </span>
+              </div>
+              <div class="flex items-center gap-2 mt-1.5">
+                <span class="px-2 py-0.5 rounded text-xs font-medium bg-primary/15 text-primary-container">YOLOv5</span>
+                <span class="px-2 py-0.5 rounded text-xs font-medium bg-surface-container-high text-on-surface-variant">V100 x1</span>
+              </div>
+            </div>
+          </div>
+          <!-- 进度条 -->
+          <div class="mb-3">
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-xs text-on-surface-variant">训练进度</span>
+              <span class="text-xs font-semibold text-on-surface-variant">0%</span>
+            </div>
+            <div class="w-full h-2 bg-surface-container rounded-full overflow-hidden">
+              <div class="h-full rounded-full bg-surface-container-high" style="width: 0%"></div>
+            </div>
+          </div>
+          <!-- 训练指标mini卡 -->
+          <div class="grid grid-cols-3 gap-2 mb-3">
+            <div class="bg-surface-container/60 rounded-md px-2 py-1.5 text-center">
+              <div class="text-xs text-on-surface-variant">Loss</div>
+              <div class="text-sm font-semibold text-on-surface-variant">--</div>
+            </div>
+            <div class="bg-surface-container/60 rounded-md px-2 py-1.5 text-center">
+              <div class="text-xs text-on-surface-variant">mAP</div>
+              <div class="text-sm font-semibold text-on-surface-variant">--</div>
+            </div>
+            <div class="bg-surface-container/60 rounded-md px-2 py-1.5 text-center">
+              <div class="text-xs text-on-surface-variant">Epoch</div>
+              <div class="text-sm font-semibold text-on-surface-variant">0/300</div>
+            </div>
+          </div>
+          <!-- 底部：时间 + 操作 -->
+          <div class="flex items-center justify-between">
+            <span class="text-xs text-on-surface-variant">2024-12-16 08:00</span>
+            <div class="flex items-center gap-2">
+              <button id="btn-view-5" class="px-2.5 py-1 rounded text-xs font-medium text-primary hover:bg-primary/10 transition-colors" data-id="5">查看详情</button>
+              <button id="btn-start-5" class="px-2.5 py-1 rounded text-xs font-medium text-success hover:bg-success/10 transition-colors" data-id="5">启动</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 列表-任务6：失败 -->
+        <div class="task-card glass rounded-xl p-5" data-status="failed" data-name="夜间行人检测v1">
+          <div class="flex items-start justify-between mb-3">
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-2 mb-1">
+                <h3 class="text-base font-semibold text-on-surface truncate">夜间行人检测v1</h3>
+                <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-sm text-xs font-medium bg-error/15 text-error shrink-0">
+                  <span class="w-1.5 h-1.5 rounded-full bg-error"></span>失败
+                </span>
+              </div>
+              <div class="flex items-center gap-2 mt-1.5">
+                <span class="px-2 py-0.5 rounded text-xs font-medium bg-primary/15 text-primary-container">YOLOv8</span>
+                <span class="px-2 py-0.5 rounded text-xs font-medium bg-surface-container-high text-on-surface-variant">A100 x2</span>
+              </div>
+            </div>
+          </div>
+          <!-- 进度条 -->
+          <div class="mb-3">
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-xs text-on-surface-variant">训练进度</span>
+              <span class="text-xs font-semibold text-error">23%</span>
+            </div>
+            <div class="w-full h-2 bg-surface-container rounded-full overflow-hidden">
+              <div class="h-full rounded-full bg-error/50" style="width: 23%"></div>
+            </div>
+          </div>
+          <!-- 训练指标mini卡 -->
+          <div class="grid grid-cols-3 gap-2 mb-3">
+            <div class="bg-surface-container/60 rounded-md px-2 py-1.5 text-center">
+              <div class="text-xs text-on-surface-variant">Loss</div>
+              <div class="text-sm font-semibold text-error">0.281</div>
+            </div>
+            <div class="bg-surface-container/60 rounded-md px-2 py-1.5 text-center">
+              <div class="text-xs text-on-surface-variant">mAP</div>
+              <div class="text-sm font-semibold text-on-surface">0.41</div>
+            </div>
+            <div class="bg-surface-container/60 rounded-md px-2 py-1.5 text-center">
+              <div class="text-xs text-on-surface-variant">Epoch</div>
+              <div class="text-sm font-semibold text-on-surface">46/200</div>
+            </div>
+          </div>
+          <!-- 底部：时间 + 操作 -->
+          <div class="flex items-center justify-between">
+            <span class="text-xs text-on-surface-variant">2024-12-12 20:45</span>
+            <div class="flex items-center gap-2">
+              <button id="btn-view-6" class="px-2.5 py-1 rounded text-xs font-medium text-primary hover:bg-primary/10 transition-colors" data-id="6">查看详情</button>
+              <button id="btn-retry-6" class="px-2.5 py-1 rounded text-xs font-medium text-warning hover:bg-warning/10 transition-colors" data-id="6">重试</button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+    </main>
+    <!-- @main-content:end -->
+  </div>
+
+  <!-- 创建训练任务模态框 -->
+  <div id="modal-create-task" class="fixed inset-0 bg-black/60 flex items-center justify-center p-4 z-50 hidden modal-overlay" style="backdrop-filter: blur(4px);">
+    <div class="modal-content glass-strong rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6">
+      <!-- 模态框头部 -->
+      <div class="flex items-center justify-between mb-6">
+        <h2 class="text-lg font-bold text-on-surface">新建训练任务</h2>
+        <button id="btn-close-modal" class="w-8 h-8 rounded-lg hover:bg-surface-container flex items-center justify-center transition-colors">
+          <i data-lucide="x" class="w-4 h-4 text-on-surface-variant"></i>
+        </button>
+      </div>
+
+      <!-- 表单 -->
+      <form id="form-create-task" class="space-y-4">
+        <!-- 任务名称 -->
+        <div>
+          <label class="block text-sm font-medium text-on-surface-variant mb-1.5">任务名称</label>
+          <input id="input-task-name" type="text" placeholder="输入训练任务名称"
+                 class="w-full bg-surface-container border-none rounded-md px-3 py-2 text-sm
+                        text-on-surface placeholder:text-on-surface-variant/50
+                        focus:outline-none focus:ring-2 focus:ring-primary/30 transition-colors"/>
+        </div>
+
+        <!-- 训练类型 -->
+        <div>
+          <label class="block text-sm font-medium text-on-surface-variant mb-1.5">训练类型</label>
+          <select id="select-train-type" class="w-full bg-surface-container border-none rounded-md px-3 py-2 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30 transition-colors appearance-none" style="background-image: url(&quot;data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='%239AA7C7' viewBox='0 0 16 16'%3E%3Cpath d='M8 11L3 6h10z'/%3E%3C/svg%3E&quot;); background-repeat: no-repeat; background-position: right 12px center;">
+            <option value="detection">目标检测</option>
+            <option value="classification">图像分类</option>
+            <option value="segmentation">语义分割</option>
+            <option value="reid">重识别</option>
+          </select>
+        </div>
+
+        <!-- 数据集选择 -->
+        <div>
+          <label class="block text-sm font-medium text-on-surface-variant mb-1.5">数据集</label>
+          <select id="select-dataset" class="w-full bg-surface-container border-none rounded-md px-3 py-2 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30 transition-colors appearance-none" style="background-image: url(&quot;data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='%239AA7C7' viewBox='0 0 16 16'%3E%3Cpath d='M8 11L3 6h10z'/%3E%3C/svg%3E&quot;); background-repeat: no-repeat; background-position: right 12px center;">
+            <option value="">请选择数据集</option>
+            <option value="vehicle-v3">车辆数据集v3 (12,580张)</option>
+            <option value="fire-smoke-v2">烟火数据集v2 (8,320张)</option>
+            <option value="helmet-v1">安全帽数据集v1 (15,200张)</option>
+            <option value="pedestrian-v4">行人数据集v4 (22,100张)</option>
+            <option value="defect-v2">缺陷数据集v2 (6,780张)</option>
+          </select>
+        </div>
+
+        <!-- 模型架构选择 -->
+        <div>
+          <label class="block text-sm font-medium text-on-surface-variant mb-1.5">模型架构</label>
+          <div id="arch-selector" class="grid grid-cols-3 gap-2">
+            <button type="button" class="arch-btn px-3 py-2 rounded-lg text-sm font-medium bg-primary/15 text-primary border border-primary/30 transition-all" data-arch="yolov5">YOLOv5</button>
+            <button type="button" class="arch-btn px-3 py-2 rounded-lg text-sm font-medium bg-surface-container text-on-surface-variant border border-outline-variant/20 hover:border-primary/30 hover:text-on-surface transition-all" data-arch="yolov8">YOLOv8</button>
+            <button type="button" class="arch-btn px-3 py-2 rounded-lg text-sm font-medium bg-surface-container text-on-surface-variant border border-outline-variant/20 hover:border-primary/30 hover:text-on-surface transition-all" data-arch="resnet50">ResNet50</button>
+          </div>
+        </div>
+
+        <!-- 训练参数 -->
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label class="block text-sm font-medium text-on-surface-variant mb-1.5">Epochs</label>
+            <input id="input-epochs" type="number" value="200"
+                   class="w-full bg-surface-container border-none rounded-md px-3 py-2 text-sm
+                          text-on-surface placeholder:text-on-surface-variant/50
+                          focus:outline-none focus:ring-2 focus:ring-primary/30 transition-colors"/>
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-on-surface-variant mb-1.5">Batch Size</label>
+            <input id="input-batch-size" type="number" value="32"
+                   class="w-full bg-surface-container border-none rounded-md px-3 py-2 text-sm
+                          text-on-surface placeholder:text-on-surface-variant/50
+                          focus:outline-none focus:ring-2 focus:ring-primary/30 transition-colors"/>
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-on-surface-variant mb-1.5">学习率</label>
+            <input id="input-lr" type="number" value="0.001" step="0.0001"
+                   class="w-full bg-surface-container border-none rounded-md px-3 py-2 text-sm
+                          text-on-surface placeholder:text-on-surface-variant/50
+                          focus:outline-none focus:ring-2 focus:ring-primary/30 transition-colors"/>
+          </div>
+        </div>
+
+        <!-- GPU选择 -->
+        <div>
+          <label class="block text-sm font-medium text-on-surface-variant mb-1.5">GPU</label>
+          <div id="gpu-selector" class="grid grid-cols-3 gap-2">
+            <button type="button" class="gpu-btn px-3 py-2 rounded-lg text-sm font-medium bg-primary/15 text-primary border border-primary/30 transition-all" data-gpu="a100-1">A100 x1</button>
+            <button type="button" class="gpu-btn px-3 py-2 rounded-lg text-sm font-medium bg-surface-container text-on-surface-variant border border-outline-variant/20 hover:border-primary/30 hover:text-on-surface transition-all" data-gpu="a100-2">A100 x2</button>
+            <button type="button" class="gpu-btn px-3 py-2 rounded-lg text-sm font-medium bg-surface-container text-on-surface-variant border border-outline-variant/20 hover:border-primary/30 hover:text-on-surface transition-all" data-gpu="v100-2">V100 x2</button>
+          </div>
+        </div>
+
+        <!-- 按钮 -->
+        <div class="flex items-center justify-end gap-3 pt-4 border-t border-outline-variant/20">
+          <button type="button" id="btn-cancel-create" class="px-5 py-2.5 rounded-lg text-sm font-medium bg-surface-container text-on-surface hover:bg-surface-container-high active:scale-[0.98] transition-all">取消</button>
+          <button type="submit" id="btn-submit-create" class="btn-gradient px-5 py-2.5 rounded-lg text-sm inline-flex items-center gap-2">
+            <i data-lucide="play" class="w-4 h-4"></i>创建并开始训练
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>lucide.createIcons();</script>
+
+  <script>
+  $(function() {
+
+    // === 新建训练任务模态框 ===
+    $('#btn-create-task').on('click', function() {
+      $('#modal-create-task').removeClass('hidden');
+    });
+
+    $('#btn-close-modal, #btn-cancel-create').on('click', function() {
+      $('#modal-create-task').addClass('hidden');
+    });
+
+    // 点击遮罩层关闭
+    $('#modal-create-task').on('click', function(e) {
+      if ($(e.target).is('#modal-create-task')) {
+        $('#modal-create-task').addClass('hidden');
+      }
+    });
+
+    // === 模型架构选择 ===
+    $('#arch-selector').on('click', '.arch-btn', function() {
+      $('.arch-btn').removeClass('bg-primary/15 text-primary border-primary/30')
+                    .addClass('bg-surface-container text-on-surface-variant border-outline-variant/20');
+      $(this).removeClass('bg-surface-container text-on-surface-variant border-outline-variant/20')
+             .addClass('bg-primary/15 text-primary border-primary/30');
+    });
+
+    // === GPU选择 ===
+    $('#gpu-selector').on('click', '.gpu-btn', function() {
+      $('.gpu-btn').removeClass('bg-primary/15 text-primary border-primary/30')
+                   .addClass('bg-surface-container text-on-surface-variant border-outline-variant/20');
+      $(this).removeClass('bg-surface-container text-on-surface-variant border-outline-variant/20')
+             .addClass('bg-primary/15 text-primary border-primary/30');
+    });
+
+    // === 提交创建训练任务 ===
+    // 提交后应实现：
+    // 1. 校验所有必填字段（任务名称、数据集、模型架构、GPU）
+    // 2. 调用后端 API 创建训练任务
+    // 3. 成功后在任务列表顶部添加新卡片
+    // 4. 关闭模态框并重置表单
+    // 5. 显示成功提示消息
+    $('#form-create-task').on('submit', function(e) {
+      e.preventDefault();
+      console.log('创建训练任务:', {
+        name: $('#input-task-name').val(),
+        type: $('#select-train-type').val(),
+        dataset: $('#select-dataset').val(),
+        arch: $('.arch-btn.bg-primary\\/15').data('arch') || 'yolov5',
+        epochs: $('#input-epochs').val(),
+        batchSize: $('#input-batch-size').val(),
+        lr: $('#input-lr').val(),
+        gpu: $('.gpu-btn.bg-primary\\/15').data('gpu') || 'a100-1'
+      });
+      $('#modal-create-task').addClass('hidden');
+    });
+
+    // === 状态筛选 ===
+    $('#status-filter').on('click', '.filter-btn', function() {
+      // 更新筛选按钮激活态
+      $('.filter-btn').removeClass('bg-primary/15 text-primary').addClass('text-on-surface-variant');
+      $(this).addClass('bg-primary/15 text-primary').removeClass('text-on-surface-variant');
+
+      var status = $(this).data('status');
+      if (status === 'all') {
+        $('.task-card').show();
+      } else {
+        $('.task-card').hide();
+        $('.task-card[data-status="' + status + '"]').show();
+      }
+    });
+
+    // === 搜索 ===
+    // 搜索应实现：
+    // 1. 根据输入关键词实时过滤任务卡片（匹配任务名称）
+    // 2. 结合当前状态筛选条件同时生效
+    // 3. 无匹配时显示空状态提示
+    $('#search-input').on('input', function() {
+      var keyword = $(this).val().toLowerCase().trim();
+      var activeStatus = $('.filter-btn.bg-primary\\/15').data('status') || 'all';
+
+      $('.task-card').each(function() {
+        var name = $(this).data('name').toLowerCase();
+        var status = $(this).data('status');
+        var matchName = name.indexOf(keyword) !== -1;
+        var matchStatus = activeStatus === 'all' || status === activeStatus;
+
+        if (matchName && matchStatus) {
+          $(this).show();
+        } else {
+          $(this).hide();
+        }
+      });
+    });
+
+    // === 查看详情 ===
+    // 点击后应实现：
+    // 1. 跳转到训练任务详情页，展示完整的训练曲线、日志、指标
+    // 2. 支持实时刷新训练状态
+    $('.task-card').on('click', '[id^="btn-view-"]', function(e) {
+      e.stopPropagation();
+      var taskId = $(this).data('id');
+      console.log('查看训练任务详情, id:', taskId);
+      // window.location.href = 'model-library.html?task_id=' + taskId;
+    });
+
+    // === 暂停/恢复训练 ===
+    // 点击后应实现：
+    // 1. 调用后端 API 暂停/恢复训练任务
+    // 2. 更新卡片状态标签（训练中→已暂停，已暂停→训练中）
+    // 3. 更新进度条动画状态（暂停时停止脉冲动画）
+    // 4. 更新操作按钮（暂停→恢复，恢复→暂停）
+    $('.task-card').on('click', '[id^="btn-pause-"]', function(e) {
+      e.stopPropagation();
+      var taskId = $(this).data('id');
+      console.log('暂停/恢复训练任务, id:', taskId);
+    });
+
+    // === 停止训练 ===
+    // 点击后应实现：
+    // 1. 弹出确认对话框，提示"停止后将无法恢复，确认停止？"
+    // 2. 确认后调用后端 API 停止训练任务
+    // 3. 更新卡片状态标签为"已停止"
+    // 4. 停止进度条动画
+    $('.task-card').on('click', '[id^="btn-stop-"]', function(e) {
+      e.stopPropagation();
+      var taskId = $(this).data('id');
+      console.log('停止训练任务, id:', taskId);
+    });
+
+    // === 启动待训练任务 ===
+    // 点击后应实现：
+    // 1. 调用后端 API 启动训练任务
+    // 2. 更新卡片状态标签为"训练中"
+    // 3. 启动进度条脉冲动画
+    // 4. 更新操作按钮（启动→暂停/停止）
+    $('.task-card').on('click', '[id^="btn-start-"]', function(e) {
+      e.stopPropagation();
+      var taskId = $(this).data('id');
+      console.log('启动训练任务, id:', taskId);
+    });
+
+    // === 重试失败任务 ===
+    // 点击后应实现：
+    // 1. 调用后端 API 重新启动失败的任务
+    // 2. 清空之前的训练状态
+    // 3. 更新卡片状态标签为"训练中"
+    // 4. 重置进度条和指标
+    $('.task-card').on('click', '[id^="btn-retry-"]', function(e) {
+      e.stopPropagation();
+      var taskId = $(this).data('id');
+      console.log('重试训练任务, id:', taskId);
+    });
+
+  });
+  </script>
+
+</body>
+
+</html>
