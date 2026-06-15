@@ -54,9 +54,12 @@ export const uploadApi = {
 
 // 多模态智能检测
 export const detectApi = {
-  detect: async (files: File[]) => {
+  detect: async (files: File[], options?: { scene_id?: string; label_names?: string[]; threshold?: number }) => {
     const formData = new FormData();
     files.forEach((f) => formData.append("images", f));
+    if (options?.scene_id) formData.append("scene_id", options.scene_id);
+    if (options?.label_names?.length) formData.append("label_names", JSON.stringify(options.label_names));
+    if (options?.threshold !== undefined) formData.append("threshold", options.threshold.toString());
 
     const res = await fetch(`${BASE_URL}/api/detect`, {
       method: "POST",
@@ -109,3 +112,24 @@ export const historyApi = {
 // 初始化数据
 export const initData = () =>
   request<Record<string, unknown>>("/api/init-data", { method: "POST" });
+
+// 标签管理
+export const labelApi = {
+  list: () => request<Array<Record<string, unknown>>>("/api/labels"),
+  create: (data: Record<string, unknown>) =>
+    request<Record<string, unknown>>("/api/labels", { method: "POST", body: JSON.stringify(data) }),
+  update: (id: string, data: Record<string, unknown>) =>
+    request<Record<string, unknown>>(`/api/labels?id=${id}`, { method: "PUT", body: JSON.stringify(data) }),
+  delete: (id: string) =>
+    request<void>(`/api/labels?id=${id}`, { method: "DELETE" }),
+};
+
+// 场景管理
+export const sceneApi = {
+  list: (withLabels?: boolean) =>
+    request<Array<Record<string, unknown>>>(`/api/scenes${withLabels ? "?with_labels=true" : ""}`),
+  create: (data: Record<string, unknown>) =>
+    request<Record<string, unknown>>("/api/scenes", { method: "POST", body: JSON.stringify(data) }),
+  delete: (id: string) =>
+    request<void>(`/api/scenes?id=${id}`, { method: "DELETE" }),
+};

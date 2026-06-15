@@ -1,14 +1,31 @@
 "use client";
 
 import React, { useState, useCallback, useRef, useEffect } from "react";
-import { Upload, X, ScanSearch, Settings2, Play, FileImage, Video, ChevronDown } from "lucide-react";
+import { Upload, X, ScanSearch, Settings2, Play, FileImage, Video, ChevronDown, Tag, MapPin } from "lucide-react";
 import { detectApi } from "@/lib/api";
+
+interface LabelItem {
+  id: string;
+  name: string;
+  description: string;
+  category: string;
+  color: string;
+  is_enabled: boolean;
+}
+
+interface SceneItem {
+  id: string;
+  name: string;
+  description: string;
+  category: string;
+  labels: LabelItem[];
+}
 
 interface DetectionObject {
   category: string;
   label: string;
   confidence: number;
-  bbox: { x: number; y: number; width: number; height: number };
+  position?: { x: number; y: number; width: number; height: number };
   attributes?: string;
 }
 
@@ -22,19 +39,9 @@ interface DetectionResult {
 interface ImageResult {
   index: number;
   original_image: string;
-  annotated_image?: string;
-  result?: DetectionResult;
+  result: DetectionResult | null;
   error?: string;
 }
-
-const MODEL_OPTIONS = [
-  { value: "multimodal", label: "多模态通用识别" },
-  { value: "vehicle", label: "车辆检测 v2.1" },
-  { value: "fire_smoke", label: "烟火识别 v1.3" },
-  { value: "person", label: "人员检测 v3.0" },
-];
-
-const LABEL_CATEGORIES = ["车辆", "人员", "火焰", "烟雾", "垂钓行为", "倒伏", "病虫害"];
 
 const PROTOCOL_OPTIONS = [
   { value: "rtsp", label: "RTSP" },
@@ -44,33 +51,28 @@ const PROTOCOL_OPTIONS = [
   { value: "gb28181", label: "国标 GB28181" },
 ];
 
-const CATEGORY_COLORS: Record<string, string> = {
-  车辆: "#7C5CFF",
-  人员: "#69E7FF",
-  火焰: "#FF6B6B",
-  烟雾: "#FFD166",
-  垂钓行为: "#06D6A0",
-  倒伏: "#EF476F",
-  病虫害: "#F78C6B",
-  安全帽: "#83C5BE",
-  车牌: "#FFDDD2",
-};
-
-type DetectMode = "image" | "video";
-
 export default function UploadDetectPage() {
-  const [mode, setMode] = useState<DetectMode>("image");
+  const [mode, setMode] = useState<"image" | "video">("image");
   const [files, setFiles] = useState<File[]>([]);
-  const [selectedModel, setSelectedModel] = useState("multimodal");
-  const [threshold, setThreshold] = useState(0.5);
-  const [selectedLabels, setSelectedLabels] = useState<string[]>([]);
-  const [outputFormat, setOutputFormat] = useState("both");
+  const [dragOver, setDragOver] = useState(false);
   const [detecting, setDetecting] = useState(false);
   const [results, setResults] = useState<ImageResult[]>([]);
   const [selectedResultIdx, setSelectedResultIdx] = useState(0);
-  const [dragOver, setDragOver] = useState(false);
+  const [mounted, setMounted] = useState(false);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Video mode state
+  // Config
+  const [threshold, setThreshold] = useState(0.5);
+  const [selectedLabelIds, setSelectedLabelIds] = useState<string[]>([]);
+  const [selectedSceneId, setSelectedSceneId] = useState<string>("");
+  const [outputFormat, setOutputFormat] = useState("both");
+
+  // Dynamic data from API
+  const [labels, setLabels] = useState<LabelItem[]>([]);
+  const [scenes, setScenes] = useState<SceneItem[]>([]);
+
+  // Video mode
   const [protocol, setProtocol] = useState("rtsp");
   const [streamUrl, setStreamUrl] = useState("");
   const [gbSipServer, setGbSipServer] = useState("");
@@ -78,96 +80,172 @@ export default function UploadDetectPage() {
   const [gbDeviceId, setGbDeviceId] = useState("");
   const [gbChannelId, setGbChannelId] = useState("");
 
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
-
-  const handleDrop = useCallback((e: React.DragEvent) => {
-    e.preventDefault();
-    setDragOver(false);
-    const dropped = Array.from(e.dataTransfer.files).filter((f) =>
-      f.type.startsWith("image/")
-    );
-    setFiles((prev) => [...prev, ...dropped].slice(0, 20));
+  // Load labels and scenes from API
+  useEffect(() => {
+    setMounted(true);
+    const loadData = async () => {
+      try {
+        const [labelsRes, scenesRes] = await Promise.all([
+          fetch("/api/labels?enabled=true"),
+          fetch("/api/scenes?with_labels=true"),
+        ]);
+        const labelsJson = await labelsRes.json();
+        const scenesJson = await scenesRes.json();
+        if (labelsJson.success) setLabels(labelsJson.data || []);
+        if (scenesJson.success) setScenes(scenesJson.data || []);
+      } catch (err) {
+        console.error("Failed to load labels/scenes:", err);
+      }
+    };
+    loadData();
   }, []);
 
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files) {
-      const selected = Array.from(e.target.files).filter((f) =>
-        f.type.startsWith("image/")
-      );
-      setFiles((prev) => [...prev, ...selected].slice(0, 20));
+  // Toggle label selection
+  const toggleLabel = (id: string) => {
+    setSelectedLabelIds((prev) =>
+      prev.includes(id) ? prev.filter((l) => l !== id) : [...prev, id]
+    );
+  };
+
+  // When scene is selected, auto-select its labels
+  const handleSceneChange = (sceneId: string) => {
+    setSelectedSceneId(sceneId);
+    if (sceneId) {
+      const scene = scenes.find((s) => s.id === sceneId);
+      if (scene && scene.labels) {
+        setSelectedLabelIds(scene.labels.map((l: LabelItem) => l.id));
+      }
+    } else {
+      setSelectedLabelIds([]);
     }
   };
 
-  const removeFile = (idx: number) => {
-    setFiles((prev) => prev.filter((_, i) => i !== idx));
+  // Get color for a label name
+  const getLabelColor = (labelName: string): string => {
+    const found = labels.find((l) => l.name === labelName);
+    return found?.color || "#7C5CFF";
   };
 
-  const toggleLabel = (label: string) => {
-    setSelectedLabels((prev) =>
-      prev.includes(label) ? prev.filter((l) => l !== label) : [...prev, label]
-    );
+  const addFiles = useCallback((newFiles: FileList | File[]) => {
+    const arr = Array.from(newFiles).filter((f) => f.type.startsWith("image/"));
+    setFiles((prev) => [...prev, ...arr].slice(0, 20));
+  }, []);
+
+  const handleDrop = useCallback(
+    (e: React.DragEvent) => {
+      e.preventDefault();
+      setDragOver(false);
+      if (e.dataTransfer.files.length) addFiles(e.dataTransfer.files);
+    },
+    [addFiles]
+  );
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files?.length) addFiles(e.target.files);
   };
 
+  const removeFile = (idx: number) => setFiles((prev) => prev.filter((_, i) => i !== idx));
+
+  // Start image detection
   const startDetection = async () => {
     if (files.length === 0) return;
     setDetecting(true);
     setResults([]);
+    setSelectedResultIdx(0);
+
     try {
-      const res = await detectApi.detect(files);
+      // Build label names from selected label IDs
+      const labelNames = selectedLabelIds
+        .map((id) => labels.find((l) => l.id === id)?.name)
+        .filter(Boolean) as string[];
+
+      const res = await detectApi.detect(files, {
+        scene_id: selectedSceneId || undefined,
+        label_names: labelNames.length > 0 ? labelNames : undefined,
+        threshold,
+      });
       if (res.success && res.data?.results) {
         setResults(res.data.results);
-        setSelectedResultIdx(0);
+      } else {
+        setResults(
+          files.map((_, i) => ({
+            index: i,
+            original_image: "",
+            result: null,
+            error: "检测失败，请重试",
+          }))
+        );
       }
     } catch (err) {
-      console.error("Detection failed:", err);
+      console.error("Detection error:", err);
+      setResults(
+        files.map((_, i) => ({
+          index: i,
+          original_image: "",
+          result: null,
+          error: "网络错误，请检查服务连接",
+        }))
+      );
     } finally {
       setDetecting(false);
     }
   };
 
-  // Draw annotated image on canvas
+  // Draw canvas annotations
   useEffect(() => {
     if (!mounted || results.length === 0) return;
     const current = results[selectedResultIdx];
-    if (!current?.result?.objects || !canvasRef.current) return;
+    if (!current?.result?.objects?.length || !current.original_image) return;
+
+    const canvas = canvasRef.current;
+    if (!canvas) return;
 
     const img = new Image();
     img.onload = () => {
-      const canvas = canvasRef.current!;
       canvas.width = img.width;
       canvas.height = img.height;
-      const ctx = canvas.getContext("2d")!;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+
       ctx.drawImage(img, 0, 0);
 
       current.result!.objects.forEach((obj) => {
-        const x = obj.bbox.x * img.width;
-        const y = obj.bbox.y * img.height;
-        const w = obj.bbox.width * img.width;
-        const h = obj.bbox.height * img.height;
-        const color = CATEGORY_COLORS[obj.category] || "#7C5CFF";
+        if (!obj.position) return;
+        const { x, y, width: w, height: h } = obj.position;
+        const px = x * img.width;
+        const py = y * img.height;
+        const pw = w * img.width;
+        const ph = h * img.height;
+
+        const color = getLabelColor(obj.label || obj.category);
 
         ctx.strokeStyle = color;
         ctx.lineWidth = 2;
-        ctx.strokeRect(x, y, w, h);
+        ctx.strokeRect(px, py, pw, ph);
 
         const labelText = `${obj.label} ${(obj.confidence * 100).toFixed(0)}%`;
-        ctx.font = "bold 12px system-ui";
+        ctx.font = "bold 14px system-ui";
         const tw = ctx.measureText(labelText).width;
         ctx.fillStyle = color;
-        ctx.fillRect(x, y - 18, tw + 8, 18);
+        ctx.fillRect(px, py - 20, tw + 10, 20);
         ctx.fillStyle = "#fff";
-        ctx.fillText(labelText, x + 4, y - 5);
+        ctx.fillText(labelText, px + 5, py - 5);
       });
     };
     img.src = current.original_image;
-  }, [results, selectedResultIdx, mounted]);
+  }, [results, selectedResultIdx, mounted, labels]);
 
   if (!mounted) return null;
 
   const currentResult = results[selectedResultIdx];
+
+  // Group labels by category
+  const labelsByCategory = labels.reduce<Record<string, LabelItem[]>>((acc, l) => {
+    const cat = l.category || "其他";
+    if (!acc[cat]) acc[cat] = [];
+    acc[cat].push(l);
+    return acc;
+  }, {});
 
   return (
     <div className="space-y-5">
@@ -231,11 +309,7 @@ export default function UploadDetectPage() {
                 <div className="flex gap-2 overflow-x-auto pb-2">
                   {files.map((file, idx) => (
                     <div key={idx} className="relative flex-shrink-0 w-16 h-16 rounded-lg overflow-hidden bg-[var(--muted)] group">
-                      <img
-                        src={URL.createObjectURL(file)}
-                        alt={file.name}
-                        className="w-full h-full object-cover"
-                      />
+                      <img src={URL.createObjectURL(file)} alt={file.name} className="w-full h-full object-cover" />
                       <button
                         onClick={() => removeFile(idx)}
                         className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-[var(--error)] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
@@ -283,16 +357,17 @@ export default function UploadDetectPage() {
                         <div className="flex flex-wrap gap-3 mt-3">
                           {Object.entries(
                             currentResult.result.objects.reduce<Record<string, number>>((acc, obj) => {
-                              acc[obj.category] = (acc[obj.category] || 0) + 1;
+                              const key = obj.label || obj.category;
+                              acc[key] = (acc[key] || 0) + 1;
                               return acc;
                             }, {})
-                          ).map(([cat, count]) => (
-                            <div key={cat} className="flex items-center gap-1.5 text-xs">
+                          ).map(([name, count]) => (
+                            <div key={name} className="flex items-center gap-1.5 text-xs">
                               <span
                                 className="w-2.5 h-2.5 rounded-full"
-                                style={{ backgroundColor: CATEGORY_COLORS[cat] || "#7C5CFF" }}
+                                style={{ backgroundColor: getLabelColor(name) }}
                               />
-                              <span>{cat}</span>
+                              <span>{name}</span>
                               <span className="text-[var(--muted-foreground)]">({count})</span>
                             </div>
                           ))}
@@ -329,8 +404,8 @@ export default function UploadDetectPage() {
                             <table className="w-full text-xs">
                               <thead>
                                 <tr className="text-[var(--muted-foreground)] border-b border-[var(--outline-variant)]">
-                                  <th className="pb-2 text-left">类别</th>
                                   <th className="pb-2 text-left">标签</th>
+                                  <th className="pb-2 text-left">类别</th>
                                   <th className="pb-2 text-left">置信度</th>
                                   <th className="pb-2 text-left">属性</th>
                                 </tr>
@@ -340,11 +415,11 @@ export default function UploadDetectPage() {
                                   <tr key={i} className="border-b border-[var(--outline-variant)]/50">
                                     <td className="py-2">
                                       <span className="flex items-center gap-1.5">
-                                        <span className="w-2 h-2 rounded-full" style={{ backgroundColor: CATEGORY_COLORS[obj.category] || "#7C5CFF" }} />
-                                        {obj.category}
+                                        <span className="w-2 h-2 rounded-full" style={{ backgroundColor: getLabelColor(obj.label || obj.category) }} />
+                                        {obj.label || obj.category}
                                       </span>
                                     </td>
-                                    <td className="py-2">{obj.label}</td>
+                                    <td className="py-2">{obj.category}</td>
                                     <td className="py-2">
                                       <span className={`font-medium ${(obj.confidence * 100) >= 70 ? "text-[var(--success)]" : "text-[var(--warning)]"}`}>
                                         {(obj.confidence * 100).toFixed(1)}%
@@ -377,21 +452,29 @@ export default function UploadDetectPage() {
                 检测参数
               </h3>
 
-              {/* Model Selection */}
+              {/* Scene Selection - drives label selection */}
               <div>
-                <label className="text-xs text-[var(--muted-foreground)] mb-1.5 block">检测模型</label>
+                <label className="text-xs text-[var(--muted-foreground)] mb-1.5 flex items-center gap-1">
+                  <MapPin className="w-3 h-3" /> 识别场景（可选）
+                </label>
                 <div className="relative">
                   <select
-                    value={selectedModel}
-                    onChange={(e) => setSelectedModel(e.target.value)}
+                    value={selectedSceneId}
+                    onChange={(e) => handleSceneChange(e.target.value)}
                     className="w-full bg-[var(--muted)] border border-[var(--outline-variant)] rounded-lg px-3 py-2 text-sm appearance-none focus:outline-none focus:ring-1 focus:ring-[var(--primary)]"
                   >
-                    {MODEL_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>{opt.label}</option>
+                    <option value="">全部标签（通用识别）</option>
+                    {scenes.map((scene) => (
+                      <option key={scene.id} value={scene.id}>{scene.name}</option>
                     ))}
                   </select>
                   <ChevronDown className="absolute right-3 top-2.5 w-4 h-4 text-[var(--muted-foreground)] pointer-events-none" />
                 </div>
+                {selectedSceneId && (
+                  <p className="mt-1 text-xs text-[var(--accent)]">
+                    已选择场景，自动加载对应标签
+                  </p>
+                )}
               </div>
 
               {/* Threshold */}
@@ -413,24 +496,41 @@ export default function UploadDetectPage() {
                 </div>
               </div>
 
-              {/* Label Categories */}
+              {/* Label Categories - loaded from API, grouped by category */}
               <div>
-                <label className="text-xs text-[var(--muted-foreground)] mb-1.5 block">标签类别（不选则全部）</label>
-                <div className="flex flex-wrap gap-1.5">
-                  {LABEL_CATEGORIES.map((label) => (
-                    <button
-                      key={label}
-                      onClick={() => toggleLabel(label)}
-                      className={`px-2.5 py-1 rounded-md text-xs transition-colors ${
-                        selectedLabels.includes(label)
-                          ? "bg-[var(--primary)] text-[var(--on-primary)]"
-                          : "bg-[var(--muted)] text-[var(--muted-foreground)] hover:bg-[var(--surface-container-high)]"
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
+                <label className="text-xs text-[var(--muted-foreground)] mb-1.5 flex items-center gap-1">
+                  <Tag className="w-3 h-3" /> 识别标签（来自标签管理）
+                </label>
+                <p className="text-xs text-[var(--muted-foreground)]/60 mb-2">
+                  {selectedLabelIds.length === 0 ? "未选择则识别全部标签" : `已选 ${selectedLabelIds.length} 个标签`}
+                </p>
+                {Object.entries(labelsByCategory).map(([category, items]) => (
+                  <div key={category} className="mb-2">
+                    <p className="text-xs text-[var(--muted-foreground)]/80 mb-1">{category}</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {items.map((label) => (
+                        <button
+                          key={label.id}
+                          onClick={() => toggleLabel(label.id)}
+                          className={`px-2.5 py-1 rounded-md text-xs transition-colors flex items-center gap-1 ${
+                            selectedLabelIds.includes(label.id)
+                              ? "text-white"
+                              : "bg-[var(--muted)] text-[var(--muted-foreground)] hover:bg-[var(--surface-container-high)]"
+                          }`}
+                          style={selectedLabelIds.includes(label.id) ? { backgroundColor: label.color } : undefined}
+                        >
+                          <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: label.color }} />
+                          {label.name}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+                {labels.length === 0 && (
+                  <p className="text-xs text-[var(--muted-foreground)]/60 italic">
+                    暂无标签，请在标签管理中添加
+                  </p>
+                )}
               </div>
 
               {/* Output Format */}
@@ -468,7 +568,7 @@ export default function UploadDetectPage() {
                 }`}
               >
                 {detecting ? (
-                  <><span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" /> 检测中...</>
+                  <><span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" /> 识别中...</>
                 ) : (
                   <><Play className="w-4 h-4" /> 开始检测</>
                 )}
@@ -549,13 +649,11 @@ export default function UploadDetectPage() {
               ) : protocol === "local" ? (
                 <div>
                   <label className="text-xs text-[var(--muted-foreground)] mb-1 block">选择视频文件</label>
-                  <div className="flex items-center gap-3">
-                    <input
-                      type="file"
-                      accept="video/*"
-                      className="text-sm file:mr-3 file:py-1.5 file:px-4 file:rounded-lg file:border-0 file:bg-[var(--primary)] file:text-[var(--on-primary)] file:text-xs file:font-medium"
-                    />
-                  </div>
+                  <input
+                    type="file"
+                    accept="video/*"
+                    className="text-sm file:mr-3 file:py-1.5 file:px-4 file:rounded-lg file:border-0 file:bg-[var(--primary)] file:text-[var(--on-primary)] file:text-xs file:font-medium"
+                  />
                 </div>
               ) : (
                 <div>
@@ -597,52 +695,87 @@ export default function UploadDetectPage() {
             {/* Video Preview */}
             <div className="glass rounded-xl p-5">
               <h3 className="text-sm font-semibold mb-3">视频预览</h3>
-              <div className="aspect-video rounded-lg bg-[var(--muted)] flex items-center justify-center">
+              <div className="aspect-video bg-[var(--muted)] rounded-lg flex items-center justify-center">
                 <div className="text-center">
                   <Video className="w-10 h-10 text-[var(--muted-foreground)]/40 mx-auto mb-2" />
-                  <p className="text-sm text-[var(--muted-foreground)]/60">启动任务后显示实时画面</p>
+                  <p className="text-xs text-[var(--muted-foreground)]/60">启动视频流后将在此显示实时画面</p>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Right: Config */}
-          <div className="glass rounded-xl p-5 space-y-5">
-            <h3 className="text-sm font-semibold flex items-center gap-2">
-              <Settings2 className="w-4 h-4 text-[var(--primary)]" />
-              检测参数
-            </h3>
-            {/* Same config as image mode */}
-            <div>
-              <label className="text-xs text-[var(--muted-foreground)] mb-1.5 block">检测模型</label>
-              <div className="relative">
-                <select
-                  value={selectedModel}
-                  onChange={(e) => setSelectedModel(e.target.value)}
-                  className="w-full bg-[var(--muted)] border border-[var(--outline-variant)] rounded-lg px-3 py-2 text-sm appearance-none focus:outline-none focus:ring-1 focus:ring-[var(--primary)]"
-                >
-                  {MODEL_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>{opt.label}</option>
-                  ))}
-                </select>
-                <ChevronDown className="absolute right-3 top-2.5 w-4 h-4 text-[var(--muted-foreground)] pointer-events-none" />
+          {/* Right: Video Config Panel */}
+          <div className="space-y-4">
+            <div className="glass rounded-xl p-5 space-y-5">
+              <h3 className="text-sm font-semibold flex items-center gap-2">
+                <Settings2 className="w-4 h-4 text-[var(--primary)]" />
+                检测参数
+              </h3>
+
+              {/* Scene Selection */}
+              <div>
+                <label className="text-xs text-[var(--muted-foreground)] mb-1.5 flex items-center gap-1">
+                  <MapPin className="w-3 h-3" /> 识别场景
+                </label>
+                <div className="relative">
+                  <select
+                    value={selectedSceneId}
+                    onChange={(e) => handleSceneChange(e.target.value)}
+                    className="w-full bg-[var(--muted)] border border-[var(--outline-variant)] rounded-lg px-3 py-2 text-sm appearance-none focus:outline-none focus:ring-1 focus:ring-[var(--primary)]"
+                  >
+                    <option value="">全部标签</option>
+                    {scenes.map((scene) => (
+                      <option key={scene.id} value={scene.id}>{scene.name}</option>
+                    ))}
+                  </select>
+                  <ChevronDown className="absolute right-3 top-2.5 w-4 h-4 text-[var(--muted-foreground)] pointer-events-none" />
+                </div>
               </div>
+
+              {/* Threshold */}
+              <div>
+                <label className="text-xs text-[var(--muted-foreground)] mb-1.5 block">
+                  检测阈值: {threshold.toFixed(2)}
+                </label>
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  value={threshold}
+                  onChange={(e) => setThreshold(parseFloat(e.target.value))}
+                  className="w-full accent-[var(--primary)]"
+                />
+              </div>
+
+              {/* Labels for video */}
+              <div>
+                <label className="text-xs text-[var(--muted-foreground)] mb-1.5 flex items-center gap-1">
+                  <Tag className="w-3 h-3" /> 识别标签
+                </label>
+                <div className="flex flex-wrap gap-1.5 max-h-48 overflow-y-auto">
+                  {labels.map((label) => (
+                    <button
+                      key={label.id}
+                      onClick={() => toggleLabel(label.id)}
+                      className={`px-2.5 py-1 rounded-md text-xs transition-colors flex items-center gap-1 ${
+                        selectedLabelIds.includes(label.id)
+                          ? "text-white"
+                          : "bg-[var(--muted)] text-[var(--muted-foreground)]"
+                      }`}
+                      style={selectedLabelIds.includes(label.id) ? { backgroundColor: label.color } : undefined}
+                    >
+                      <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: label.color }} />
+                      {label.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <button className="w-full py-2.5 rounded-lg text-sm font-medium bg-gradient-to-r from-[var(--primary)] to-[var(--accent)] text-[var(--on-primary)] hover:opacity-90 flex items-center justify-center gap-2">
+                <Play className="w-4 h-4" /> 启动视频检测
+              </button>
             </div>
-            <div>
-              <label className="text-xs text-[var(--muted-foreground)] mb-1.5 block">
-                检测阈值: {threshold.toFixed(2)}
-              </label>
-              <input
-                type="range"
-                min={0} max={1} step={0.05}
-                value={threshold}
-                onChange={(e) => setThreshold(parseFloat(e.target.value))}
-                className="w-full accent-[var(--primary)]"
-              />
-            </div>
-            <button className="w-full py-2.5 rounded-lg text-sm font-medium flex items-center justify-center gap-2 bg-gradient-to-r from-[var(--primary)] to-[var(--accent)] text-[var(--on-primary)] hover:opacity-90">
-              <Play className="w-4 h-4" /> 启动任务
-            </button>
           </div>
         </div>
       )}

@@ -53,6 +53,58 @@ export const tasks = pgTable(
   ]
 );
 
+// 标签表
+export const labels = pgTable(
+  "labels",
+  {
+    id: varchar("id", { length: 36 }).primaryKey().default(sql`gen_random_uuid()`),
+    name: varchar("name", { length: 100 }).notNull().unique(),
+    description: text("description"),
+    category: varchar("category", { length: 50 }).notNull().default("目标"), // 目标、行为、状态、场景
+    color: varchar("color", { length: 7 }).notNull().default("#7C5CFF"), // 标签颜色
+    parent_id: varchar("parent_id", { length: 36 }),
+    is_enabled: boolean("is_enabled").notNull().default(true),
+    created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updated_at: timestamp("updated_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("labels_category_idx").on(table.category),
+    index("labels_enabled_idx").on(table.is_enabled),
+  ]
+);
+
+// 场景表
+export const scenes = pgTable(
+  "scenes",
+  {
+    id: varchar("id", { length: 36 }).primaryKey().default(sql`gen_random_uuid()`),
+    name: varchar("name", { length: 100 }).notNull(),
+    description: text("description"),
+    category: varchar("category", { length: 50 }).default("默认"),
+    label_ids: jsonb("label_ids"), // 关联的标签ID列表
+    is_enabled: boolean("is_enabled").notNull().default(true),
+    created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updated_at: timestamp("updated_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("scenes_category_idx").on(table.category),
+  ]
+);
+
+// 场景-标签关联表
+export const scene_labels = pgTable(
+  "scene_labels",
+  {
+    id: serial().primaryKey(),
+    scene_id: varchar("scene_id", { length: 36 }).notNull().references(() => scenes.id, { onDelete: "cascade" }),
+    label_id: varchar("label_id", { length: 36 }).notNull().references(() => labels.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    index("scene_labels_scene_idx").on(table.scene_id),
+    index("scene_labels_label_idx").on(table.label_id),
+  ]
+);
+
 // 检测结果表
 export const results = pgTable(
   "results",

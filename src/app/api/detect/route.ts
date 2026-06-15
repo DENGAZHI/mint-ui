@@ -1,231 +1,279 @@
-// POST /api/detect - 多模态智能图片识别
-import { NextRequest, NextResponse } from "next/server";
-import { LLMClient, Config, HeaderUtils } from "coze-coding-dev-sdk";
-import { getSupabaseClient } from "@/storage/database/supabase-client";
-import { v4 as uuidv4 } from "uuid";
+import { NextRequest, NextResponse } from 'next/server';
+import { LLMClient, Config, HeaderUtils } from 'coze-coding-dev-sdk';
+import { getSupabaseClient } from '@/storage/database/supabase-client';
 
-// 检测结果类型定义
-interface DetectedObject {
-  category: string;    // 中文类别
-  label: string;       // 中文标签
-  confidence: number;
-  bbox: {
-    x: number;         // 相对位置 0-1
-    y: number;
-    width: number;
-    height: number;
-  };
-  attributes?: Record<string, string>;
+export const maxDuration = 120;
+
+interface LabelItem {
+  id: string;
+  name: string;
+  description: string;
+  category: string;
+  color: string;
+  is_enabled: boolean;
 }
 
-interface DetectionResult {
-  scene_type: string;
-  scene_description: string;
-  objects: DetectedObject[];
-  alerts: string[];
+interface DetectResult {
+  index: number;
+  original_image: string;
+  scene_type?: string;
+  scene_description?: string;
+  objects?: {
+    label: string;
+    confidence: number;
+    bbox: { x: number; y: number; width: number; height: number };
+    attributes?: string;
+    color: string;
+  }[];
+  alerts?: string[];
+  error?: string;
 }
-
-// 用于颜色分配的类别色板
-const CATEGORY_COLORS: Record<string, string> = {
-  "车辆": "#3B82F6",
-  "交通": "#3B82F6",
-  "人员": "#10B981",
-  "人物": "#10B981",
-  "行为": "#8B5CF6",
-  "动物": "#F59E0B",
-  "环境": "#06B6D4",
-  "建筑": "#6366F1",
-  "安全": "#EF4444",
-  "危险": "#EF4444",
-  "烟火": "#EF4444",
-  "设施": "#64748B",
-  "物品": "#EC4899",
-  "水体": "#0EA5E9",
-  "植被": "#22C55E",
-};
-
-const DEFAULT_COLOR = "#6B7280";
-
-function getColorForCategory(category: string): string {
-  for (const [key, color] of Object.entries(CATEGORY_COLORS)) {
-    if (category.includes(key)) return color;
-  }
-  return DEFAULT_COLOR;
-}
-
-const SYSTEM_PROMPT = `你是一个专业的图像识别分析系统。请仔细分析提供的图片，识别出图片中所有的目标对象和场景信息。
-
-重要要求：
-1. 所有标签和类别必须使用标准中文
-2. 识别范围不限，包括但不限于：车辆、人员、动物、建筑、植被、水体、设施、行为、安全事件等
-3. 对于检测到的每个目标，给出其在图片中的大致位置（用百分比表示的矩形框）
-4. 如果发现需要关注的情况（如违规行为、安全隐患、异常状况等），请在alerts中标注
-
-请严格按照以下JSON格式返回结果，不要包含任何其他文字说明：
-{
-  "scene_type": "场景类型（中文，如：道路交通、水域监控、工业厂区、城市街道、公园绿地等）",
-  "scene_description": "对图片场景的简要描述（中文，1-2句话）",
-  "objects": [
-    {
-      "category": "目标所属大类（中文，如：车辆、人员、动物、建筑、设施、物品等）",
-      "label": "具体目标标签（中文，如：小轿车、行人、垂钓者、狗、路灯等）",
-      "confidence": 0.95,
-      "bbox": {
-        "x": 0.1,
-        "y": 0.2,
-        "width": 0.3,
-        "height": 0.4
-      },
-      "attributes": {
-        "属性名": "属性值"
-      }
-    }
-  ],
-  "alerts": ["需要关注的告警信息（如有）"]
-}
-
-注意：
-- bbox中的x,y是目标左上角相对于图片的百分比位置，width和height是目标的百分比宽高
-- 如果无法准确定位，bbox可以给一个大致位置
-- confidence范围0-1，表示识别置信度
-- attributes为可选字段，包含目标的具体属性（如颜色、状态、行为等）
-- 至少识别出图片中的主要目标，尽量全面`;
 
 export async function POST(request: NextRequest) {
+  const supabase = getSupabaseClient();
+  const customHeaders = HeaderUtils.extractForwardHeaders(request.headers);
+
   try {
     const formData = await request.formData();
-    const files = formData.getAll("images") as File[];
+    const files = formData.getAll('images') as File[];
+    const sceneId = formData.get('scene_id') as string | null;
+    const labelNamesStr = formData.get('label_names') as string | null;
 
     if (!files || files.length === 0) {
-      return NextResponse.json({ success: false, error: "请上传至少一张图片" }, { status: 400 });
+      return NextResponse.json({ success: false, error: '请上传至少一张图片' }, { status: 400 });
     }
 
-    // 初始化 LLM 客户端
+    // 1. 从数据库读取启用的标签
+    let labels: LabelItem[] = [];
+    let targetLabelNames: string[] = [];
+
+    if (sceneId) {
+      // 按场景ID获取关联标签
+      const { data: sceneLabels } = await supabase
+        .from('scene_labels')
+        .select('label_id')
+        .eq('scene_id', sceneId);
+
+      if (sceneLabels && sceneLabels.length > 0) {
+        const labelIds = sceneLabels.map((sl: { label_id: string }) => sl.label_id);
+        const { data } = await supabase
+          .from('labels')
+          .select('*')
+          .in('id', labelIds)
+          .eq('is_enabled', true);
+        labels = data || [];
+      }
+    } else if (labelNamesStr) {
+      // 按标签名称获取 - 支持 JSON 数组或逗号分隔
+      let names: string[];
+      try {
+        const parsed = JSON.parse(labelNamesStr);
+        names = Array.isArray(parsed) ? parsed : [parsed];
+      } catch {
+        names = labelNamesStr.split(',').map((s: string) => s.trim()).filter(Boolean);
+      }
+      const { data } = await supabase
+        .from('labels')
+        .select('*')
+        .in('name', names)
+        .eq('is_enabled', true);
+      labels = data || [];
+    } else {
+      // 获取所有启用的标签
+      const { data } = await supabase
+        .from('labels')
+        .select('*')
+        .eq('is_enabled', true)
+        .order('category', { ascending: true });
+      labels = data || [];
+    }
+
+    targetLabelNames = labels.map((l) => l.name);
+
+    if (targetLabelNames.length === 0) {
+      return NextResponse.json({
+        success: false,
+        error: '没有可用的识别标签，请先在标签管理中添加标签',
+      }, { status: 400 });
+    }
+
+    // 2. 构建标签颜色映射
+    const labelColorMap: Record<string, string> = {};
+    const labelDescMap: Record<string, string> = {};
+    for (const label of labels) {
+      labelColorMap[label.name] = label.color;
+      labelDescMap[label.name] = label.description;
+    }
+
+    // 3. 构建标签体系的 prompt
+    const labelSystem = labels
+      .map((l) => `- "${l.name}"（${l.category}类）: ${l.description}`)
+      .join('\n');
+
+    const systemPrompt = `你是 SAIDA 算法调度平台的视觉识别引擎。你需要根据以下标签体系识别图片中的目标。
+
+## 可识别标签体系
+${labelSystem}
+
+## 输出要求
+1. 严格按照上述标签体系进行识别，只输出标签体系中存在的标签名称
+2. 每个目标需提供：标签名称(label)、置信度(confidence, 0-1)、边界框(bbox, 百分比坐标)、属性描述(attributes)
+3. bbox 使用归一化百分比坐标：{ x: 左上角X%, y: 左上角Y%, width: 宽度%, height: 高度% }，值为0-100
+4. 如果没有匹配到任何标签，objects 返回空数组
+5. 如有异常或需告警的目标，放入 alerts 数组
+
+## 输出格式（严格 JSON）
+{
+  "scene_type": "场景类型（中文）",
+  "scene_description": "场景描述（中文，一句话）",
+  "objects": [
+    {
+      "label": "标签名称（必须来自标签体系）",
+      "confidence": 0.95,
+      "bbox": { "x": 10, "y": 20, "width": 30, "height": 40 },
+      "attributes": "目标属性描述（中文）"
+    }
+  ],
+  "alerts": ["告警信息（如有）"]
+}`;
+
+    // 4. 生成任务 ID
+    const taskId = crypto.randomUUID();
+
+    // 5. 逐张识别
     const config = new Config();
-    const customHeaders = HeaderUtils.extractForwardHeaders(request.headers);
-    const client = new LLMClient(config, customHeaders);
+    const llm = new LLMClient(config, customHeaders);
 
-    // 创建任务记录
-    const taskId = uuidv4();
-    const supabase = getSupabaseClient();
-    await supabase.from("tasks").insert({
-      id: taskId,
-      task_type: "image",
-      status: "running",
-      dag_config: { name: "多模态智能识别", type: "multimodal_llm" },
-    });
+    const results: DetectResult[] = [];
 
-    // 处理每张图片
-    const results = await Promise.all(
-      files.map(async (file, index) => {
-        const buffer = Buffer.from(await file.arrayBuffer());
-        const base64Image = `data:${file.type};base64,${buffer.toString("base64")}`;
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+      const arrayBuffer = await file.arrayBuffer();
+      const base64 = Buffer.from(arrayBuffer).toString('base64');
+      const mimeType = file.type || 'image/jpeg';
 
-        // 调用多模态模型进行识别
+      if (!mimeType.startsWith('image/')) {
+        results.push({
+          index: i,
+          original_image: `data:${mimeType};base64,${base64}`,
+          error: `不支持的文件类型: ${mimeType}`,
+        });
+        continue;
+      }
+
+      try {
+        const imageUrl = `data:${mimeType};base64,${base64}`;
+
         const messages = [
+          { role: 'system' as const, content: systemPrompt },
           {
-            role: "user" as const,
+            role: 'user' as const,
             content: [
-              { type: "text" as const, text: SYSTEM_PROMPT },
-              {
-                type: "image_url" as const,
-                image_url: {
-                  url: base64Image,
-                  detail: "high" as const,
-                },
-              },
+              { type: 'image_url' as const, image_url: { url: imageUrl, detail: 'high' as const } },
+              { type: 'text' as const, text: '请识别这张图片中的所有目标，严格按照标签体系输出结果。' },
             ],
           },
         ];
 
-        let llmResponse = "";
-        try {
-          const response = await client.invoke(messages, {
-            model: "doubao-seed-2-0-pro-260215",
-            temperature: 0.3,
-          });
-          llmResponse = response.content;
-        } catch (llmError) {
-          console.error("LLM调用失败:", llmError);
-          // 降级：返回基础识别结果
-          const fallbackResult: DetectionResult = {
-            scene_type: "识别失败",
-            scene_description: "多模态模型调用失败，请稍后重试",
-            objects: [],
-            alerts: ["模型调用异常，无法完成识别"],
-          };
-          return {
-            index,
-            original_image: base64Image,
-            detection: fallbackResult,
-            annotations: [],
-          };
-        }
-
-        // 解析 LLM 返回的 JSON
-        let detection: DetectionResult;
-        try {
-          // 尝试提取 JSON 内容（LLM 可能返回带 markdown 代码块的文本）
-          const jsonMatch = llmResponse.match(/```json\s*([\s\S]*?)```/) ||
-                           llmResponse.match(/```\s*([\s\S]*?)```/) ||
-                           [null, llmResponse];
-          const jsonStr = jsonMatch[1] || llmResponse;
-          detection = JSON.parse(jsonStr.trim());
-        } catch {
-          // JSON 解析失败，构造兜底结果
-          detection = {
-            scene_type: "分析结果",
-            scene_description: llmResponse.slice(0, 200),
-            objects: [],
-            alerts: [],
-          };
-        }
-
-        // 为每个检测对象添加颜色和转换 bbox 为绝对坐标
-        const annotations = (detection.objects || []).map((obj) => ({
-          ...obj,
-          color: getColorForCategory(obj.category || ""),
-          // 保存百分比 bbox，前端绘制时转换
-          bbox_percent: obj.bbox,
-        }));
-
-        // 保存结果到数据库
-        const resultId = uuidv4();
-        await supabase.from("results").insert({
-          id: resultId,
-          task_id: taskId,
-          frame_index: index,
-          timestamp: new Date().toISOString(),
-          algorithm_name: "多模态智能识别",
-          detection_result: detection,
-          original_image: base64Image,
+        const response = await llm.invoke(messages, {
+          model: 'doubao-seed-2-0-pro-260215',
+          temperature: 0.3,
         });
 
-        return {
-          index,
-          original_image: base64Image,
-          detection,
-          annotations,
-        };
-      })
-    );
+        const content = response.content || '';
 
-    // 更新任务状态
-    await supabase.from("tasks").update({
-      status: "completed",
-      updated_at: new Date().toISOString(),
-    }).eq("id", taskId);
+        // 解析 JSON
+        let parsed: {
+          scene_type?: string;
+          scene_description?: string;
+          objects?: { label: string; confidence: number; bbox: { x: number; y: number; width: number; height: number }; attributes?: string }[];
+          alerts?: string[];
+        } | null = null;
+
+        const jsonMatch = content.match(/\{[\s\S]*\}/);
+        if (jsonMatch) {
+          try {
+            parsed = JSON.parse(jsonMatch[0]);
+          } catch {
+            parsed = null;
+          }
+        }
+
+        if (parsed) {
+          const objectsWithColors = (parsed.objects || []).map((obj) => ({
+            ...obj,
+            color: labelColorMap[obj.label] || '#7C5CFF',
+          }));
+
+          results.push({
+            index: i,
+            original_image: `data:${mimeType};base64,${base64}`,
+            scene_type: parsed.scene_type || '未知场景',
+            scene_description: parsed.scene_description || '',
+            objects: objectsWithColors,
+            alerts: parsed.alerts || [],
+          });
+        } else {
+          results.push({
+            index: i,
+            original_image: `data:${mimeType};base64,${base64}`,
+            scene_type: '识别失败',
+            scene_description: content.substring(0, 200),
+            objects: [],
+            alerts: [],
+          });
+        }
+      } catch (err) {
+        const errorMsg = err instanceof Error ? err.message : '识别失败';
+        results.push({
+          index: i,
+          original_image: `data:${mimeType};base64,${base64}`,
+          error: errorMsg,
+        });
+      }
+    }
+
+    // 6. 保存任务记录
+    await supabase.from('tasks').insert({
+      id: taskId,
+      task_type: 'image',
+      status: 'completed',
+      protocol_type: null,
+      stream_url: null,
+      frame_interval: 1,
+      dag_config: {
+        name: '标签驱动识别',
+        type: 'label_driven',
+        label_names: targetLabelNames,
+        scene_id: sceneId,
+      },
+    });
+
+    // 7. 保存检测结果
+    const completedResults = results.filter((r) => !r.error);
+    for (const result of completedResults) {
+      await supabase.from('results').insert({
+        task_id: taskId,
+        result_type: 'image',
+        content: {
+          scene_type: result.scene_type,
+          scene_description: result.scene_description,
+          objects: result.objects,
+          alerts: result.alerts,
+        },
+      });
+    }
 
     return NextResponse.json({
       success: true,
       data: {
         task_id: taskId,
+        labels_used: targetLabelNames,
         results,
       },
     });
-  } catch (err) {
-    const message = err instanceof Error ? err.message : "未知错误";
-    console.error("图片检测错误:", message);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : '检测失败';
     return NextResponse.json({ success: false, error: message }, { status: 500 });
   }
 }
