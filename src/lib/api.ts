@@ -1,0 +1,95 @@
+// API 调用封装
+
+const BASE_URL = "";
+
+async function request<T>(url: string, options?: RequestInit): Promise<T> {
+  const res = await fetch(`${BASE_URL}${url}`, {
+    headers: {
+      "Content-Type": "application/json",
+      ...options?.headers,
+    },
+    ...options,
+  });
+
+  const data = await res.json();
+  if (!data.success) {
+    throw new Error(data.error || "请求失败");
+  }
+  return data.data as T;
+}
+
+// 算法管理
+export const algorithmApi = {
+  list: () => request<Array<Record<string, unknown>>>("/api/algorithms"),
+  create: (data: Record<string, unknown>) =>
+    request<Record<string, unknown>>("/api/algorithms", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+  update: (id: string, data: Record<string, unknown>) =>
+    request<Record<string, unknown>>(`/api/algorithms/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(data),
+    }),
+  delete: (id: string) =>
+    request<void>(`/api/algorithms/${id}`, { method: "DELETE" }),
+};
+
+// 图片上传
+export const uploadApi = {
+  upload: async (files: File[], dagName: string) => {
+    const formData = new FormData();
+    files.forEach((f) => formData.append("images", f));
+    formData.append("dag", dagName);
+
+    const res = await fetch(`${BASE_URL}/api/upload`, {
+      method: "POST",
+      body: formData,
+    });
+    const data = await res.json();
+    if (!data.success) throw new Error(data.error || "上传失败");
+    return data.data;
+  },
+};
+
+// 视频流
+export const videoApi = {
+  start: (data: Record<string, unknown>) =>
+    request<Record<string, unknown>>("/api/video/start", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+  stop: (taskId: string) =>
+    request<Record<string, unknown>>(`/api/video/stop/${taskId}`, {
+      method: "POST",
+    }),
+};
+
+// 国标注册
+export const gbApi = {
+  register: (data: Record<string, unknown>) =>
+    request<Record<string, unknown>>("/api/gb/register", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+};
+
+// 任务历史
+export const historyApi = {
+  list: (params?: { task_type?: string; page?: number; page_size?: number }) => {
+    const searchParams = new URLSearchParams();
+    if (params?.task_type) searchParams.set("task_type", params.task_type);
+    if (params?.page) searchParams.set("page", String(params.page));
+    if (params?.page_size) searchParams.set("page_size", String(params.page_size));
+    const qs = searchParams.toString();
+    return request<{ tasks: Array<Record<string, unknown>>; total: number; page: number; page_size: number }>(
+      `/api/history${qs ? `?${qs}` : ""}`
+    );
+  },
+  detail: (taskId: string) =>
+    request<{ task: Record<string, unknown>; results: Array<Record<string, unknown>> }>(`/api/history/${taskId}`),
+};
+
+// 初始化数据
+export const initData = () =>
+  request<Record<string, unknown>>("/api/init-data", { method: "POST" });
