@@ -1,13 +1,20 @@
 import type { Metadata } from 'next';
+import { Inter } from 'next/font/google';
 import './globals.css';
 import AppLayout from '@/components/layout/AppLayout';
 
+const inter = Inter({
+  subsets: ['latin'],
+  variable: '--font-sans',
+  display: 'swap',
+});
+
 export const metadata: Metadata = {
   title: {
-    default: '算法调度平台',
-    template: '%s | 算法调度平台',
+    default: 'SAIDA 算法调度平台',
+    template: '%s | SAIDA 算法调度平台',
   },
-  description: '支持图片上传和视频流接入的智能算法调度平台，支持国标GB/T 28181、RTSP等多种协议',
+  description: 'SAIDA算法调度平台 - 集成AI视觉分析，提供从数据采集、标注、训练到模型验证和部署的全流程解决方案',
 };
 
 export default function RootLayout({
@@ -16,8 +23,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="zh-CN">
-      <body className="antialiased">
+    <html lang="zh-CN" className={inter.variable}>
+      <body className="antialiased font-sans">
         <AppLayout>{children}</AppLayout>
       </body>
     </html>

@@ -1,118 +1,136 @@
 "use client";
 
-import React, { useState, useCallback } from "react";
+import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Brain,
-  ImagePlus,
-  Video,
-  Clock,
   LayoutDashboard,
+  ScanSearch,
+  ListChecks,
+  ChartBar,
+  Flame,
+  Boxes,
+  ShieldCheck,
+  Tags,
+  Workflow,
+  PlayCircle,
+  Bell,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-const NAV_ITEMS = [
-  { href: "/", label: "概览", icon: LayoutDashboard },
-  { href: "/algorithms", label: "算法管理", icon: Brain },
-  { href: "/image-detect", label: "图片检测", icon: ImagePlus },
-  { href: "/video-stream", label: "视频流", icon: Video },
-  { href: "/history", label: "任务历史", icon: Clock },
+const NAV_SECTIONS = [
+  {
+    label: null,
+    items: [
+      { href: "/", label: "工作台", icon: LayoutDashboard },
+    ],
+  },
+  {
+    label: "智能预检",
+    items: [
+      { href: "/upload-detect", label: "上传检测", icon: ScanSearch },
+      { href: "/detect-tasks", label: "检测任务", icon: ListChecks },
+      { href: "/data-center", label: "数据中心", icon: ChartBar },
+    ],
+  },
+  {
+    label: "模型训练",
+    items: [
+      { href: "/training-tasks", label: "训练任务", icon: Flame },
+      { href: "/model-library", label: "模型库", icon: Boxes },
+    ],
+  },
+  {
+    label: "验证平台",
+    items: [
+      { href: "/validation", label: "模型验证", icon: ShieldCheck },
+    ],
+  },
+  {
+    label: "标签系统",
+    items: [
+      { href: "/label-management", label: "标签管理", icon: Tags },
+    ],
+  },
+  {
+    label: "智能工作流",
+    items: [
+      { href: "/workflow-designer", label: "流程设计器", icon: Workflow },
+      { href: "/workflow-instances", label: "流程实例", icon: PlayCircle },
+    ],
+  },
 ];
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-
-  const toggleMobileMenu = useCallback(() => {
-    setMobileMenuOpen((prev) => !prev);
-  }, []);
 
   return (
-    <div className="min-h-screen bg-[var(--background)]">
+    <div className="min-h-screen bg-[var(--background)] text-[var(--foreground)]">
       {/* 顶部导航栏 */}
-      <header className="fixed top-0 left-0 right-0 z-50 h-14 bg-white border-b border-[var(--border)] flex items-center px-6">
-        <div className="flex items-center gap-2.5 mr-8">
-          <div className="w-8 h-8 rounded-lg bg-[var(--primary)] flex items-center justify-center">
-            <Brain className="w-5 h-5 text-white" />
+      <header className="sticky top-0 z-50 h-14 flex items-center justify-between px-5 glass-strong">
+        <div className="flex items-center gap-3">
+          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[var(--primary)] to-[var(--accent)] flex items-center justify-center">
+            <Brain className="w-4 h-4 text-white" />
           </div>
-          <span className="text-base font-semibold text-[var(--foreground)]">
-            算法调度平台
+          <span className="font-bold text-base text-glow-primary">
+            SAIDA 算法调度平台
           </span>
         </div>
-
-        {/* Desktop nav */}
-        <nav className="hidden md:flex items-center gap-1">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const isActive = pathname === item.href;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={cn(
-                  "flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors duration-150",
-                  isActive
-                    ? "bg-[var(--primary)] text-white"
-                    : "text-[var(--muted-foreground)] hover:bg-[var(--accent)] hover:text-[var(--accent-foreground)]"
-                )}
-              >
-                <Icon className="w-4 h-4" />
-                {item.label}
-              </Link>
-            );
-          })}
-        </nav>
-
-        {/* Mobile menu toggle */}
-        <button
-          className="md:hidden ml-auto p-2 rounded-md hover:bg-[var(--muted)]"
-          onClick={toggleMobileMenu}
-        >
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            {mobileMenuOpen ? (
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-            ) : (
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
-            )}
-          </svg>
-        </button>
+        <div className="flex items-center gap-4">
+          <button className="relative p-2 rounded-lg hover:bg-[var(--muted)] transition-colors">
+            <Bell className="w-4 h-4 text-[var(--muted-foreground)]" />
+            <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-[var(--destructive)]" />
+          </button>
+          <div className="flex items-center gap-2">
+            <div className="w-7 h-7 rounded-full bg-gradient-to-br from-[var(--primary)] to-[var(--accent)] flex items-center justify-center text-xs font-bold text-white">
+              管
+            </div>
+            <span className="text-sm text-[var(--muted-foreground)]">管理员</span>
+          </div>
+        </div>
       </header>
 
-      {/* Mobile nav dropdown */}
-      {mobileMenuOpen && (
-        <div className="md:hidden fixed top-14 left-0 right-0 z-40 bg-white border-b border-[var(--border)] shadow-md">
-          <nav className="flex flex-col p-2">
-            {NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              const isActive = pathname === item.href;
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  onClick={() => setMobileMenuOpen(false)}
-                  className={cn(
-                    "flex items-center gap-2 px-4 py-2.5 rounded-md text-sm font-medium transition-colors",
-                    isActive
-                      ? "bg-[var(--primary)] text-white"
-                      : "text-[var(--muted-foreground)] hover:bg-[var(--accent)]"
-                  )}
-                >
-                  <Icon className="w-4 h-4" />
-                  {item.label}
-                </Link>
-              );
-            })}
-          </nav>
-        </div>
-      )}
+      <div className="flex" style={{ height: "calc(100vh - 3.5rem)" }}>
+        {/* 侧边栏 */}
+        <aside className="w-56 shrink-0 bg-[var(--surface-container-lowest)] overflow-y-auto border-r border-[var(--outline-variant)]">
+          <div className="p-3 space-y-1">
+            {NAV_SECTIONS.map((section) => (
+              <div key={section.label ?? "root"} className="mb-1">
+                {section.label && (
+                  <div className="px-3 py-1.5 text-xs font-semibold text-[var(--muted-foreground)]/60 uppercase tracking-wider">
+                    {section.label}
+                  </div>
+                )}
+                {section.items.map((item) => {
+                  const Icon = item.icon;
+                  const isActive = pathname === item.href;
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className={cn(
+                        "flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors",
+                        isActive
+                          ? "nav-active"
+                          : "text-[var(--muted-foreground)] hover:bg-[var(--muted)] hover:text-[var(--foreground)]"
+                      )}
+                    >
+                      <Icon className="w-4 h-4" />
+                      {item.label}
+                    </Link>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+        </aside>
 
-      {/* 内容区 */}
-      <main className="pt-14 min-h-screen">
-        <div className="max-w-[1400px] mx-auto px-6 py-6">
+        {/* 主内容区 */}
+        <main className="flex-1 min-w-0 overflow-y-auto bg-[var(--background)] p-6">
           {children}
-        </div>
-      </main>
+        </main>
+      </div>
     </div>
   );
 }

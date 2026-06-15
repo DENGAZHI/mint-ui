@@ -1,7 +1,7 @@
 # 项目上下文
 
 ## 项目简介
-算法调度平台 - 支持图片上传和视频流接入的智能算法调度平台，支持国标 GB/T 28181、RTSP 等多种协议。
+SAIDA算法调度平台 - 集成AI视觉分析，提供从数据采集、标注、训练到模型验证和部署的全流程解决方案。支持多模态LLM智能识别、国标GB/T 28181、RTSP等多种协议。
 
 ### 版本技术栈
 
@@ -9,50 +9,50 @@
 - **Core**: React 19
 - **Language**: TypeScript 5
 - **UI 组件**: shadcn/ui (基于 Radix UI)
-- **Styling**: Tailwind CSS 4
+- **Styling**: Tailwind CSS 4（毛玻璃深色科技风）
 - **Database**: Supabase (PostgreSQL)
 - **WebSocket**: ws 库 (自定义服务器)
+- **LLM**: coze-coding-dev-sdk（多模态图片识别）
 
 ## 目录结构
 
 ```
 ├── public/                 # 静态资源
-├── scripts/                # 构建与启动脚本
 ├── src/
 │   ├── app/                # 页面路由与布局
-│   │   ├── page.tsx        # 概览仪表盘
-│   │   ├── layout.tsx      # 根布局
-│   │   ├── algorithms/     # 算法管理页面
-│   │   ├── image-detect/   # 图片检测页面
-│   │   ├── video-stream/   # 视频流接入页面
-│   │   ├── history/        # 任务历史页面
-│   │   ├── globals.css     # 全局样式
-│   │   └── api/            # API 路由
+│   │   ├── page.tsx              # 工作台概览
+│   │   ├── layout.tsx            # 根布局（next/font Inter）
+│   │   ├── globals.css           # 全局样式（毛玻璃深色主题）
+│   │   ├── upload-detect/        # 智能预检-上传检测
+│   │   ├── detect-tasks/         # 智能预检-检测任务
+│   │   ├── data-center/          # 智能预检-数据中心
+│   │   ├── training-tasks/       # 模型训练-训练任务
+│   │   ├── model-library/        # 模型训练-模型库
+│   │   ├── validation/           # 验证平台-模型验证
+│   │   ├── label-management/     # 标签系统-标签管理
+│   │   ├── workflow-designer/    # 智能工作流-流程设计器
+│   │   ├── workflow-instances/   # 智能工作流-流程实例
+│   │   └── api/                  # API 路由
 │   │       ├── algorithms/       # 算法 CRUD
-│   │       ├── upload/           # 图片上传与检测
+│   │       ├── detect/           # 多模态LLM图片识别
+│   │       ├── upload/           # 图片上传与检测（旧）
 │   │       ├── video/start/      # 视频流启动
 │   │       ├── video/stop/       # 视频流停止
 │   │       ├── history/          # 任务历史查询
 │   │       ├── gb/register/      # 国标模拟注册
 │   │       └── init-data/        # 数据初始化
 │   ├── components/
-│   │   ├── layout/         # 布局组件
-│   │   └── ui/             # Shadcn UI 组件库
-│   ├── hooks/              # 自定义 Hooks
-│   ├── lib/                # 工具库
-│   │   ├── algorithms/     # 模拟算法（车辆检测、烟火识别、车牌识别等）
-│   │   ├── scheduler/      # DAG 执行引擎
-│   │   ├── video/          # GB28181 国标模拟
-│   │   ├── websocket/      # WebSocket 连接管理
-│   │   ├── api.ts          # API 调用封装
-│   │   ├── ws-client.ts    # WebSocket 客户端
-│   │   └── utils.ts        # 通用工具函数
-│   ├── storage/database/   # Supabase 数据库
-│   ├── ws-handlers/        # WebSocket 处理器
-│   └── server.ts           # 自定义服务端入口 (含 WebSocket)
-├── next.config.ts          # Next.js 配置
-├── package.json            # 项目依赖管理
-└── tsconfig.json           # TypeScript 配置
+│   │   ├── layout/               # AppLayout（侧边栏+顶栏）
+│   │   └── ui/                   # shadcn/ui 组件库
+│   ├── lib/                      # 工具库
+│   │   ├── algorithms/           # 模拟算法（车辆检测、烟火识别、车牌识别等）
+│   │   ├── scheduler/            # DAG 执行引擎
+│   │   ├── video/                # GB28181 国标模拟
+│   │   ├── websocket/            # WebSocket 连接管理
+│   │   ├── api.ts                # API 调用封装
+│   │   ├── ws-client.ts          # WebSocket 客户端
+│   │   └── utils.ts              # 通用工具函数
+│   └── storage/database/         # Supabase 数据库
 ```
 
 ## 包管理规范
@@ -65,7 +65,8 @@
 |------|------|------|
 | `/api/algorithms` | GET/POST | 算法列表/创建 |
 | `/api/algorithms/[id]` | PUT/DELETE | 算法更新/删除 |
-| `/api/upload` | POST | 图片上传与检测 |
+| `/api/detect` | POST | 多模态LLM图片识别 |
+| `/api/upload` | POST | 图片上传与检测（旧） |
 | `/api/video/start` | POST | 启动视频流任务 |
 | `/api/video/stop/[taskId]` | POST | 停止视频流任务 |
 | `/api/gb/register` | POST | 国标模拟注册 |
@@ -81,15 +82,19 @@
 - 禁止隐式 `any` 和 `as any`
 - next.config 配置路径使用动态拼接
 
+### UI 设计规范
+- 背景: #070A14（深蓝黑）
+- 玻璃层: rgba(255,255,255,.08)
+- 主色: #7C5CFF（紫色）
+- 强调色: #69E7FF（青蓝）
+- 成功: #62FAD3 / 警告: #FFB020 / 错误: #FF5757
+- 毛玻璃风格、霓虹发光效果、脉冲呼吸动画
+- 不用厚重实线边框、普通蓝白后台感、廉价3D素材
+
 ### Hydration 问题防范
 - 使用 'use client' + useEffect + useState 处理客户端动态内容
 - 禁止在 JSX 中直接使用 typeof window、Date.now()、Math.random()
-- 禁止使用 head 标签
+- 禁止使用 head 标签引入资源
 
-## UI 设计规范
-- 背景: #F5F7FA（冷灰白）
-- 卡片: #FFFFFF
-- 主色: #3B82F6（淡蓝）
-- 成功: #10B981 / 警告: #F59E0B / 错误: #EF4444
-- 扁平化设计、微圆角、轻阴影
-- 不用渐变色按钮、不用暗色主题、不用大圆角
+### 字体加载
+- 使用 next/font 加载 Inter 字体（不要在 CSS 中使用 @import 引入 Google Fonts）

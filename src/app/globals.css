@@ -1,6 +1,5 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
-@import "https://fonts.googleapis.cn/css2?family=Inter:wght@400;500;600;700&display=swap";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -38,13 +37,33 @@
   --color-card: var(--card);
   --color-success: var(--success);
   --color-warning: var(--warning);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
-  --radius-2xl: calc(var(--radius) + 8px);
-  --radius-3xl: calc(var(--radius) + 12px);
-  --radius-4xl: calc(var(--radius) + 16px);
+  /* 原型变量映射 */
+  --color-on-primary: var(--primary-foreground);
+  --color-on-surface: var(--foreground);
+  --color-on-surface-variant: var(--muted-foreground);
+  --color-surface: var(--card);
+  --color-surface-container: var(--muted);
+  --color-surface-container-lowest: var(--surface-container-lowest);
+  --color-surface-container-high: var(--surface-container-high);
+  --color-surface-container-highest: var(--surface-container-highest);
+  --color-outline: var(--border);
+  --color-outline-variant: var(--outline-variant);
+  --color-accent-brand: var(--accent-brand);
+  /* 阴影 */
+  --shadow-card: 0 2px 12px rgba(0,0,0,0.4);
+  --shadow-float: 0 10px 30px rgba(0,0,0,0.5);
+  --shadow-dialog: 0 25px 60px rgba(0,0,0,0.6);
+  --shadow-glow-primary: 0 0 20px rgba(124,92,255,0.3);
+  --shadow-glow-accent: 0 0 20px rgba(105,231,255,0.3);
+  --shadow-glow-success: 0 0 16px rgba(98,250,211,0.25);
+  /* 圆角 */
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+  --radius-2xl: 1.25rem;
+  --radius-full: 9999px;
+  /* 字体 */
   --font-sans:
     'Inter', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', ui-sans-serif,
     system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
@@ -58,41 +77,46 @@
 }
 
 :root {
-  --radius: 0.625rem;
-  /* 算法调度平台 - 工业调度控制台风格 */
-  --background: #F5F7FA;
-  --foreground: #1F2937;
-  --card: #FFFFFF;
-  --card-foreground: #1F2937;
-  --popover: #FFFFFF;
-  --popover-foreground: #1F2937;
-  --primary: #3B82F6;
+  /* SAIDA算法调度平台 - 毛玻璃深色科技风格 */
+  --background: #070A14;
+  --foreground: #F7FAFF;
+  --card: #111528;
+  --card-foreground: #F7FAFF;
+  --popover: #111528;
+  --popover-foreground: #F7FAFF;
+  --primary: #7C5CFF;
   --primary-foreground: #FFFFFF;
-  --secondary: #F1F5F9;
-  --secondary-foreground: #1F2937;
-  --muted: #F1F5F9;
-  --muted-foreground: #6B7280;
-  --accent: #EFF6FF;
-  --accent-foreground: #1E40AF;
-  --destructive: #EF4444;
-  --success: #10B981;
-  --warning: #F59E0B;
-  --border: #E5E7EB;
-  --input: #E5E7EB;
-  --ring: #3B82F6;
-  --chart-1: #3B82F6;
-  --chart-2: #10B981;
-  --chart-3: #F59E0B;
-  --chart-4: #8B5CF6;
-  --chart-5: #EF4444;
-  --sidebar: #FFFFFF;
-  --sidebar-foreground: #1F2937;
-  --sidebar-primary: #3B82F6;
+  --secondary: #1E2442;
+  --secondary-foreground: #F7FAFF;
+  --muted: #181D35;
+  --muted-foreground: #9AA7C7;
+  --accent: #69E7FF;
+  --accent-foreground: #070A14;
+  --destructive: #FF6B8A;
+  --success: #62FAD3;
+  --warning: #FFD166;
+  --border: rgba(255,255,255,0.15);
+  --input: rgba(255,255,255,0.15);
+  --ring: #7C5CFF;
+  --chart-1: #7C5CFF;
+  --chart-2: #62FAD3;
+  --chart-3: #FFD166;
+  --chart-4: #69E7FF;
+  --chart-5: #FF6B8A;
+  --sidebar: #0C1022;
+  --sidebar-foreground: #9AA7C7;
+  --sidebar-primary: #7C5CFF;
   --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #EFF6FF;
-  --sidebar-accent-foreground: #1E40AF;
-  --sidebar-border: #E5E7EB;
-  --sidebar-ring: #3B82F6;
+  --sidebar-accent: rgba(124,92,255,0.15);
+  --sidebar-accent-foreground: #7C5CFF;
+  --sidebar-border: rgba(255,255,255,0.08);
+  --sidebar-ring: #7C5CFF;
+  /* 原型色阶 */
+  --surface-container-lowest: #0C1022;
+  --surface-container-high: #1E2442;
+  --surface-container-highest: #252C4F;
+  --outline-variant: rgba(255,255,255,0.08);
+  --accent-brand: #69E7FF;
 }
 
 @layer base {
@@ -106,37 +130,67 @@
   }
 }
 
-/* 状态指示灯脉冲动画 */
+/* 毛玻璃效果 */
+.glass {
+  background: rgba(255,255,255,0.06);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255,255,255,0.08);
+}
+.glass-strong {
+  background: rgba(255,255,255,0.1);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(255,255,255,0.12);
+}
+
+/* 霓虹发光文字 */
+.text-glow-primary { text-shadow: 0 0 12px rgba(124,92,255,0.5); }
+.text-glow-accent { text-shadow: 0 0 12px rgba(105,231,255,0.5); }
+.text-glow-success { text-shadow: 0 0 12px rgba(98,250,211,0.5); }
+
+/* 状态呼吸灯 */
 @keyframes pulse-glow {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.4; }
+  0%, 100% { opacity: 1; box-shadow: 0 0 6px currentColor; }
+  50% { opacity: 0.5; box-shadow: 0 0 2px currentColor; }
+}
+.animate-pulse-glow { animation: pulse-glow 2s ease-in-out infinite; }
+
+/* 渐变按钮 */
+.btn-gradient {
+  background: linear-gradient(135deg, #7C5CFF 0%, #69E7FF 100%);
+  color: #fff;
+  font-weight: 600;
+  transition: all 0.2s;
+}
+.btn-gradient:hover {
+  box-shadow: 0 0 24px rgba(124,92,255,0.4);
+  transform: translateY(-1px);
 }
 
-.status-pulse {
-  animation: pulse-glow 2s ease-in-out infinite;
+/* 侧边栏激活态 */
+.nav-active {
+  background: rgba(124,92,255,0.15);
+  color: #7C5CFF;
+  border-left: 2px solid #7C5CFF;
 }
 
-/* 卡片悬停效果 */
+/* 滚动条 */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.2); }
+
+/* 卡片悬停 */
 .card-hover {
   transition: transform 150ms ease, box-shadow 150ms ease;
 }
 .card-hover:hover {
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 0 20px rgba(124,92,255,0.15);
 }
 
-/* 滚动条美化 */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-::-webkit-scrollbar-thumb {
-  background: #D1D5DB;
-  border-radius: 3px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: #9CA3AF;
+/* 状态指示灯脉冲动画 */
+.status-pulse {
+  animation: pulse-glow 2s ease-in-out infinite;
 }

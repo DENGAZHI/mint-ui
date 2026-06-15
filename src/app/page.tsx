@@ -1,219 +1,184 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Brain, ImagePlus, Video, Activity, TrendingUp, Clock } from "lucide-react";
-import { algorithmApi, historyApi, initData } from "@/lib/api";
+import Link from "next/link";
+import {
+  ScanSearch,
+  Flame,
+  Boxes,
+  Tags,
+  Activity,
+  Cpu,
+  HardDrive,
+  Upload,
+  Brain,
+  ShieldCheck,
+  Workflow,
+  BookOpen,
+  Clock,
+  CheckCircle2,
+  AlertTriangle,
+  PlayCircle,
+} from "lucide-react";
 
-interface StatCardProps {
-  icon: React.ReactNode;
+interface Stat {
   label: string;
-  value: string | number;
+  value: string;
+  icon: React.ElementType;
   color: string;
-  bgColor: string;
+  glow: string;
 }
 
-function StatCard({ icon, label, value, color, bgColor }: StatCardProps) {
-  return (
-    <div className="bg-white rounded-xl border border-[var(--border)] p-5 card-hover">
-      <div className="flex items-center gap-3 mb-3">
-        <div className={`w-10 h-10 rounded-lg ${bgColor} flex items-center justify-center`}>
-          <span className={color}>{icon}</span>
-        </div>
-        <span className="text-sm text-[var(--muted-foreground)]">{label}</span>
-      </div>
-      <p className="text-2xl font-semibold text-[var(--foreground)]">{value}</p>
-    </div>
-  );
-}
+const STATS: Stat[] = [
+  { label: "检测任务", value: "1,284", icon: ScanSearch, color: "text-[var(--primary)]", glow: "shadow-[0_0_16px_rgba(124,92,255,0.2)]" },
+  { label: "训练模型", value: "23", icon: Flame, color: "text-[var(--accent)]", glow: "shadow-[0_0_16px_rgba(105,231,255,0.2)]" },
+  { label: "数据集", value: "156", icon: Boxes, color: "text-[var(--success)]", glow: "shadow-[0_0_16px_rgba(98,250,211,0.2)]" },
+  { label: "标签类别", value: "89", icon: Tags, color: "text-[var(--warning)]", glow: "shadow-[0_0_16px_rgba(255,209,102,0.2)]" },
+];
 
-interface AlgorithmItem {
-  name: string;
-  algorithm_type: string;
-  run_mode: string;
-  is_enabled: boolean;
-  priority: number;
-}
+const QUICK_ACTIONS = [
+  { label: "创建检测任务", icon: ScanSearch, href: "/upload-detect" },
+  { label: "上传数据", icon: Upload, href: "/upload-detect" },
+  { label: "训练模型", icon: Brain, href: "/training-tasks" },
+  { label: "验证模型", icon: ShieldCheck, href: "/validation" },
+  { label: "设计工作流", icon: Workflow, href: "/workflow-designer" },
+  { label: "查看API文档", icon: BookOpen, href: "#" },
+];
 
-interface TaskItem {
+interface Activity {
   id: string;
-  task_type: string;
-  status: string;
-  protocol_type?: string;
-  created_at: string;
+  action: string;
+  user: string;
+  time: string;
+  status: "success" | "running" | "warning";
 }
+
+const RECENT_ACTIVITIES: Activity[] = [
+  { id: "1", action: "缺陷检测任务完成", user: "张工", time: "5分钟前", status: "success" },
+  { id: "2", action: "YOLOv8模型训练中", user: "李研", time: "23分钟前", status: "running" },
+  { id: "3", action: "数据集上传完成", user: "王数", time: "1小时前", status: "success" },
+  { id: "4", action: "模型验证审核", user: "赵测", time: "2小时前", status: "warning" },
+  { id: "5", action: "工作流发布成功", user: "钱流", time: "3小时前", status: "success" },
+];
+
+const STATUS_MAP = {
+  success: { icon: CheckCircle2, color: "text-[var(--success)]", label: "完成" },
+  running: { icon: PlayCircle, color: "text-[var(--accent)]", label: "进行中" },
+  warning: { icon: AlertTriangle, color: "text-[var(--warning)]", label: "待审核" },
+};
+
+interface ResourceUsage {
+  label: string;
+  value: number;
+  color: string;
+}
+
+const RESOURCES: ResourceUsage[] = [
+  { label: "CPU", value: 67, color: "#7C5CFF" },
+  { label: "GPU", value: 82, color: "#69E7FF" },
+  { label: "内存", value: 54, color: "#62FAD3" },
+];
 
 export default function DashboardPage() {
-  const [algoCount, setAlgoCount] = useState(0);
-  const [enabledCount, setEnabledCount] = useState(0);
-  const [taskCount, setTaskCount] = useState(0);
-  const [recentTasks, setRecentTasks] = useState<TaskItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
 
-  useEffect(() => {
-    async function loadData() {
-      try {
-        await initData();
-        const [algos, history] = await Promise.all([
-          algorithmApi.list(),
-          historyApi.list({ page: 1, page_size: 5 }),
-        ]);
-
-        const algoList = algos as unknown as AlgorithmItem[];
-        setAlgoCount(algoList.length);
-        setEnabledCount(algoList.filter((a) => a.is_enabled).length);
-        setTaskCount(history.total);
-        setRecentTasks((history.tasks as unknown as TaskItem[]) || []);
-      } catch (err) {
-        console.error("加载数据失败:", err);
-      } finally {
-        setLoading(false);
-      }
-    }
-    loadData();
-  }, []);
-
-  const statusMap: Record<string, { label: string; color: string }> = {
-    running: { label: "运行中", color: "text-[var(--success)]" },
-    completed: { label: "已完成", color: "text-[var(--primary)]" },
-    stopped: { label: "已停止", color: "text-[var(--warning)]" },
-    failed: { label: "失败", color: "text-[var(--destructive)]" },
-    pending: { label: "等待中", color: "text-[var(--muted-foreground)]" },
-  };
-
-  const typeMap: Record<string, { label: string; icon: React.ReactNode }> = {
-    image: { label: "图片任务", icon: <ImagePlus className="w-4 h-4" /> },
-    video: { label: "视频任务", icon: <Video className="w-4 h-4" /> },
-  };
+  if (!mounted) return null;
 
   return (
     <div className="space-y-6">
-      {/* 页面标题 */}
-      <div>
-        <h1 className="text-xl font-semibold text-[var(--foreground)]">调度概览</h1>
-        <p className="text-sm text-[var(--muted-foreground)] mt-1">算法调度平台运行状态总览</p>
-      </div>
-
       {/* 统计卡片 */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard
-          icon={<Brain className="w-5 h-5" />}
-          label="已注册算法"
-          value={loading ? "..." : algoCount}
-          color="text-[var(--primary)]"
-          bgColor="bg-blue-50"
-        />
-        <StatCard
-          icon={<Activity className="w-5 h-5" />}
-          label="已启用算法"
-          value={loading ? "..." : enabledCount}
-          color="text-[var(--success)]"
-          bgColor="bg-emerald-50"
-        />
-        <StatCard
-          icon={<TrendingUp className="w-5 h-5" />}
-          label="任务总数"
-          value={loading ? "..." : taskCount}
-          color="text-[var(--warning)]"
-          bgColor="bg-amber-50"
-        />
-        <StatCard
-          icon={<Clock className="w-5 h-5" />}
-          label="今日任务"
-          value={loading ? "..." : recentTasks.length}
-          color="text-purple-600"
-          bgColor="bg-purple-50"
-        />
+      <div className="grid grid-cols-4 gap-4">
+        {STATS.map((stat) => {
+          const Icon = stat.icon;
+          return (
+            <div key={stat.label} className={`glass rounded-xl p-5 card-hover ${stat.glow}`}>
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm text-[var(--muted-foreground)]">{stat.label}</p>
+                  <p className="text-2xl font-bold mt-1">{stat.value}</p>
+                </div>
+                <div className="w-10 h-10 rounded-lg bg-[var(--muted)] flex items-center justify-center">
+                  <Icon className={`w-5 h-5 ${stat.color}`} />
+                </div>
+              </div>
+            </div>
+          );
+        })}
       </div>
 
-      {/* 最近任务 */}
-      <div className="bg-white rounded-xl border border-[var(--border)] p-5">
-        <h2 className="text-base font-semibold text-[var(--foreground)] mb-4">最近任务</h2>
-        {recentTasks.length === 0 ? (
-          <div className="text-center py-12 text-[var(--muted-foreground)]">
-            <Clock className="w-12 h-12 mx-auto mb-3 opacity-30" />
-            <p className="text-sm">暂无任务记录</p>
-            <p className="text-xs mt-1">开始图片检测或视频流分析后，任务将在此展示</p>
+      <div className="grid grid-cols-3 gap-4">
+        {/* 资源监控 */}
+        <div className="glass rounded-xl p-5">
+          <h3 className="text-sm font-semibold mb-4 flex items-center gap-2">
+            <Activity className="w-4 h-4 text-[var(--primary)]" />
+            资源监控
+          </h3>
+          <div className="space-y-4">
+            {RESOURCES.map((res) => (
+              <div key={res.label}>
+                <div className="flex justify-between text-sm mb-1.5">
+                  <span className="text-[var(--muted-foreground)]">{res.label}</span>
+                  <span className="font-medium">{res.value}%</span>
+                </div>
+                <div className="h-2 rounded-full bg-[var(--muted)]">
+                  <div
+                    className="h-full rounded-full transition-all duration-500"
+                    style={{ width: `${res.value}%`, backgroundColor: res.color }}
+                  />
+                </div>
+              </div>
+            ))}
           </div>
-        ) : (
+        </div>
+
+        {/* 最近活动 */}
+        <div className="glass rounded-xl p-5 col-span-2">
+          <h3 className="text-sm font-semibold mb-4 flex items-center gap-2">
+            <Clock className="w-4 h-4 text-[var(--primary)]" />
+            最近活动
+          </h3>
           <div className="space-y-3">
-            {recentTasks.map((task) => {
-              const status = statusMap[task.status] || statusMap.pending;
-              const typeInfo = typeMap[task.task_type] || typeMap.image;
+            {RECENT_ACTIVITIES.map((activity) => {
+              const statusInfo = STATUS_MAP[activity.status];
+              const StatusIcon = statusInfo.icon;
               return (
-                <div
-                  key={task.id}
-                  className="flex items-center justify-between p-3 rounded-lg bg-[var(--muted)] hover:bg-gray-100 transition-colors"
-                >
+                <div key={activity.id} className="flex items-center justify-between py-2 border-b border-[var(--outline-variant)] last:border-0">
                   <div className="flex items-center gap-3">
-                    <span className="text-[var(--muted-foreground)]">{typeInfo.icon}</span>
+                    <StatusIcon className={`w-4 h-4 ${statusInfo.color} ${activity.status === "running" ? "animate-pulse-glow" : ""}`} />
                     <div>
-                      <p className="text-sm font-medium text-[var(--foreground)]">
-                        {typeInfo.label}
-                      </p>
-                      <p className="text-xs text-[var(--muted-foreground)]">
-                        ID: {task.id.slice(0, 8)}...
-                        {task.protocol_type && ` | ${task.protocol_type.toUpperCase()}`}
-                      </p>
+                      <p className="text-sm font-medium">{activity.action}</p>
+                      <p className="text-xs text-[var(--muted-foreground)]">{activity.user} · {activity.time}</p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-3">
-                    <span className={`text-xs font-medium ${status.color}`}>
-                      {status.label}
-                    </span>
-                    <span className="text-xs text-[var(--muted-foreground)]">
-                      {new Date(task.created_at).toLocaleString("zh-CN", {
-                        month: "2-digit",
-                        day: "2-digit",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
-                    </span>
-                  </div>
+                  <span className={`text-xs px-2 py-0.5 rounded-full bg-[var(--muted)] ${statusInfo.color}`}>
+                    {statusInfo.label}
+                  </span>
                 </div>
               );
             })}
           </div>
-        )}
+        </div>
       </div>
 
-      {/* 快速入口 */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <a
-          href="/algorithms"
-          className="bg-white rounded-xl border border-[var(--border)] p-5 card-hover flex items-center gap-4 group"
-        >
-          <div className="w-12 h-12 rounded-lg bg-blue-50 flex items-center justify-center group-hover:bg-blue-100 transition-colors">
-            <Brain className="w-6 h-6 text-[var(--primary)]" />
-          </div>
-          <div>
-            <p className="text-sm font-semibold text-[var(--foreground)]">算法管理</p>
-            <p className="text-xs text-[var(--muted-foreground)]">配置和调度算法</p>
-          </div>
-        </a>
-        <a
-          href="/image-detect"
-          className="bg-white rounded-xl border border-[var(--border)] p-5 card-hover flex items-center gap-4 group"
-        >
-          <div className="w-12 h-12 rounded-lg bg-emerald-50 flex items-center justify-center group-hover:bg-emerald-100 transition-colors">
-            <ImagePlus className="w-6 h-6 text-[var(--success)]" />
-          </div>
-          <div>
-            <p className="text-sm font-semibold text-[var(--foreground)]">图片智能检测</p>
-            <p className="text-xs text-[var(--muted-foreground)]">多模态AI识别各类场景</p>
-          </div>
-        </a>
-        <a
-          href="/video-stream"
-          className="bg-white rounded-xl border border-[var(--border)] p-5 card-hover flex items-center gap-4 group"
-        >
-          <div className="w-12 h-12 rounded-lg bg-amber-50 flex items-center justify-center group-hover:bg-amber-100 transition-colors">
-            <Video className="w-6 h-6 text-[var(--warning)]" />
-          </div>
-          <div>
-            <p className="text-sm font-semibold text-[var(--foreground)]">视频流分析</p>
-            <p className="text-xs text-[var(--muted-foreground)]">接入RTSP/国标视频流</p>
-          </div>
-        </a>
+      {/* 快速操作 */}
+      <div className="glass rounded-xl p-5">
+        <h3 className="text-sm font-semibold mb-4">快速操作</h3>
+        <div className="grid grid-cols-6 gap-3">
+          {QUICK_ACTIONS.map((action) => {
+            const Icon = action.icon;
+            return (
+              <Link
+                key={action.label}
+                href={action.href}
+                className="flex flex-col items-center gap-2 p-4 rounded-lg bg-[var(--muted)] hover:bg-[var(--surface-container-high)] transition-colors card-hover"
+              >
+                <Icon className="w-5 h-5 text-[var(--primary)]" />
+                <span className="text-xs text-[var(--muted-foreground)]">{action.label}</span>
+              </Link>
+            );
+          })}
+        </div>
       </div>
     </div>
   );
