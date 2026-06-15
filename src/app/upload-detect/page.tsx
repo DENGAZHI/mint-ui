@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useCallback, useRef, useEffect } from "react";
-import { Upload, X, ScanSearch, Settings2, Play, FileImage, Video, ChevronDown, Tag, MapPin } from "lucide-react";
+import { Upload, X, ScanSearch, Settings2, Play, FileImage, Video, ChevronDown, Tag, MapPin, ArrowRight, ImageIcon } from "lucide-react";
 import { detectApi } from "@/lib/api";
 
 interface LabelItem {
@@ -30,13 +30,6 @@ interface DetectionObject {
   color?: string;
 }
 
-interface DetectionResult {
-  scene_type: string;
-  scene_description: string;
-  objects: DetectionObject[];
-  alerts: string[];
-}
-
 export interface ImageResult {
   index: number;
   original_image: string;
@@ -63,8 +56,9 @@ export default function UploadDetectPage() {
   const [results, setResults] = useState<ImageResult[]>([]);
   const [selectedResultIdx, setSelectedResultIdx] = useState(0);
   const [mounted, setMounted] = useState(false);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const annotatedCanvasRef = useRef<HTMLCanvasElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [taskId, setTaskId] = useState<string | null>(null);
 
   // Config
   const [threshold, setThreshold] = useState(0.5);
@@ -156,6 +150,7 @@ export default function UploadDetectPage() {
     setDetecting(true);
     setResults([]);
     setSelectedResultIdx(0);
+    setTaskId(null);
 
     try {
       // Build label names from selected label IDs
@@ -170,9 +165,10 @@ export default function UploadDetectPage() {
       });
       if (res?.results?.length) {
         setResults(res.results);
+        setTaskId(res.task_id || null);
       } else if (res?.results) {
-        // results exists but empty - still show
         setResults(res.results);
+        setTaskId(res.task_id || null);
       } else {
         setResults(
           files.map((_, i) => ({
@@ -196,13 +192,13 @@ export default function UploadDetectPage() {
     }
   };
 
-  // Draw canvas annotations
+  // Draw canvas annotations with Chinese labels
   useEffect(() => {
     if (!mounted || results.length === 0) return;
     const current = results[selectedResultIdx];
-    if (!current?.objects?.length || !current.original_image) return;
+    if (!current?.original_image) return;
 
-    const canvas = canvasRef.current;
+    const canvas = annotatedCanvasRef.current;
     if (!canvas) return;
 
     const img = new Image();
@@ -212,8 +208,13 @@ export default function UploadDetectPage() {
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
 
+      // Draw original image first
       ctx.drawImage(img, 0, 0);
 
+      // If no objects, just show original
+      if (!current.objects?.length) return;
+
+      // Draw each detection box with Chinese label
       (current.objects as DetectionObject[]).forEach((obj: DetectionObject) => {
         if (!obj.bbox) return;
         const { x, y, width: w, height: h } = obj.bbox;
@@ -225,17 +226,47 @@ export default function UploadDetectPage() {
 
         const color = getLabelColor(obj.label || obj.category || "");
 
+        // Draw bounding box with glow effect
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 8;
         ctx.strokeStyle = color;
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 3;
         ctx.strokeRect(px, py, pw, ph);
+        ctx.shadowBlur = 0;
 
+        // Draw semi-transparent fill
+        ctx.fillStyle = color + "15";
+        ctx.fillRect(px, py, pw, ph);
+
+        // Draw label background with rounded corners
         const labelText = `${obj.label} ${(obj.confidence * 100).toFixed(0)}%`;
-        ctx.font = "bold 14px system-ui";
+        const fontSize = Math.max(16, Math.min(img.width, img.height) * 0.025);
+        ctx.font = `bold ${fontSize}px "Inter", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif`;
         const tw = ctx.measureText(labelText).width;
+        const labelH = fontSize + 10;
+        const labelW = tw + 16;
+        const labelY = py - labelH > 0 ? py - labelH : py;
+
+        // Rounded rect background
+        const radius = 4;
+        ctx.beginPath();
+        ctx.moveTo(px + radius, labelY);
+        ctx.lineTo(px + labelW - radius, labelY);
+        ctx.quadraticCurveTo(px + labelW, labelY, px + labelW, labelY + radius);
+        ctx.lineTo(px + labelW, labelY + labelH - radius);
+        ctx.quadraticCurveTo(px + labelW, labelY + labelH, px + labelW - radius, labelY + labelH);
+        ctx.lineTo(px + radius, labelY + labelH);
+        ctx.quadraticCurveTo(px, labelY + labelH, px, labelY + labelH - radius);
+        ctx.lineTo(px, labelY + radius);
+        ctx.quadraticCurveTo(px, labelY, px + radius, labelY);
+        ctx.closePath();
         ctx.fillStyle = color;
-        ctx.fillRect(px, py - 20, tw + 10, 20);
-        ctx.fillStyle = "#fff";
-        ctx.fillText(labelText, px + 5, py - 5);
+        ctx.fill();
+
+        // Draw label text
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = `bold ${fontSize}px "Inter", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif`;
+        ctx.fillText(labelText, px + 8, labelY + fontSize + 2);
       });
     };
     img.src = current.original_image;
@@ -328,7 +359,7 @@ export default function UploadDetectPage() {
               </div>
             )}
 
-            {/* Detection Results */}
+            {/* Detection Results - Original vs Annotated Comparison */}
             {results.length > 0 && (
               <div className="space-y-4">
                 {/* Image Tabs */}
@@ -351,67 +382,112 @@ export default function UploadDetectPage() {
                 )}
 
                 {currentResult && (
-                  <div className="grid grid-cols-2 gap-4">
-                    {/* Annotated Image */}
-                    <div className="glass rounded-xl p-4">
-                      <h4 className="text-sm font-semibold mb-3">检测结果</h4>
-                      <div className="relative rounded-lg overflow-hidden bg-[var(--muted)]">
-                        <canvas ref={canvasRef} className="w-full h-auto" />
-                      </div>
-                      {/* Category Legend */}
-                      {currentResult.objects && currentResult.objects.length > 0 && (
-                        <div className="flex flex-wrap gap-3 mt-3">
-                          {Object.entries(
-                            currentResult.objects.reduce<Record<string, number>>((acc: Record<string, number>, obj: DetectionObject) => {
-                              const key = obj.label || obj.category || "未知";
-                              acc[key] = (acc[key] || 0) + 1;
-                              return acc;
-                            }, {})
-                          ).map(([name, count]: [string, number]) => (
-                            <div key={name} className="flex items-center gap-1.5 text-xs">
-                              <span
-                                className="w-2.5 h-2.5 rounded-full"
-                                style={{ backgroundColor: getLabelColor(name) }}
-                              />
-                              <span>{name}</span>
-                              <span className="text-[var(--muted-foreground)]">({count})</span>
-                            </div>
-                          ))}
+                  <div className="space-y-4">
+                    {/* Original vs Annotated Comparison */}
+                    <div className="grid grid-cols-2 gap-4">
+                      {/* Original Image */}
+                      <div className="glass rounded-xl p-4">
+                        <div className="flex items-center gap-2 mb-3">
+                          <ImageIcon className="w-4 h-4 text-[var(--muted-foreground)]" />
+                          <h4 className="text-sm font-semibold">原图</h4>
                         </div>
-                      )}
-                    </div>
-
-                    {/* Structured Results */}
-                    <div className="glass rounded-xl p-4">
-                      <h4 className="text-sm font-semibold mb-3">结构化结果</h4>
-                      {currentResult.objects && currentResult.objects.length > 0 ? (
-                        <div className="space-y-4">
-                          {/* Scene Info */}
-                          <div className="p-3 rounded-lg bg-[var(--muted)]">
-                            <div className="flex items-center gap-2 mb-1">
-                              <ScanSearch className="w-4 h-4 text-[var(--primary)]" />
-                              <span className="text-sm font-medium">{currentResult.scene_type}</span>
-                            </div>
-                            <p className="text-xs text-[var(--muted-foreground)]">{currentResult.scene_description}</p>
-                          </div>
-
-                          {/* Alerts */}
-                          {currentResult.alerts && currentResult.alerts.length > 0 && (
-                            <div className="p-3 rounded-lg border border-[var(--error)]/30 bg-[var(--error)]/5">
-                              <p className="text-xs font-medium text-[var(--error)] mb-1">告警信息</p>
-                              {currentResult.alerts.map((alert: string, i: number) => (
-                                <p key={i} className="text-xs text-[var(--error)]/80">{alert}</p>
-                              ))}
+                        <div className="relative rounded-lg overflow-hidden bg-[var(--muted)]">
+                          {currentResult.original_image ? (
+                            <img src={currentResult.original_image} alt="原图" className="w-full h-auto" />
+                          ) : (
+                            <div className="flex items-center justify-center h-48 text-[var(--muted-foreground)] text-sm">
+                              无原图
                             </div>
                           )}
+                        </div>
+                      </div>
 
-                          {/* Objects Table */}
+                      {/* Annotated Image (Detection Result) */}
+                      <div className="glass rounded-xl p-4">
+                        <div className="flex items-center gap-2 mb-3">
+                          <ScanSearch className="w-4 h-4 text-[var(--primary)]" />
+                          <h4 className="text-sm font-semibold">检测结果</h4>
+                          {currentResult.objects && currentResult.objects.length > 0 && (
+                            <span className="ml-auto text-xs text-[var(--success)] font-medium">
+                              识别 {currentResult.objects.length} 个目标
+                            </span>
+                          )}
+                        </div>
+                        <div className="relative rounded-lg overflow-hidden bg-[var(--muted)]">
+                          {currentResult.error ? (
+                            <div className="flex items-center justify-center h-48 text-[var(--error)] text-sm">
+                              {currentResult.error}
+                            </div>
+                          ) : currentResult.original_image ? (
+                            <canvas ref={annotatedCanvasRef} className="w-full h-auto" />
+                          ) : (
+                            <div className="flex items-center justify-center h-48 text-[var(--muted-foreground)] text-sm">
+                              无检测图
+                            </div>
+                          )}
+                        </div>
+                        {/* Category Legend */}
+                        {currentResult.objects && currentResult.objects.length > 0 && (
+                          <div className="flex flex-wrap gap-3 mt-3">
+                            {Object.entries(
+                              currentResult.objects.reduce<Record<string, number>>((acc: Record<string, number>, obj: DetectionObject) => {
+                                const key = obj.label || obj.category || "未知";
+                                acc[key] = (acc[key] || 0) + 1;
+                                return acc;
+                              }, {})
+                            ).map(([name, count]: [string, number]) => (
+                              <div key={name} className="flex items-center gap-1.5 text-xs">
+                                <span
+                                  className="w-2.5 h-2.5 rounded-full"
+                                  style={{ backgroundColor: getLabelColor(name) }}
+                                />
+                                <span>{name}</span>
+                                <span className="text-[var(--muted-foreground)]">({count})</span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Scene Info & Structured Results */}
+                    <div className="grid grid-cols-2 gap-4">
+                      {/* Scene Info & Alerts */}
+                      <div className="glass rounded-xl p-4">
+                        <h4 className="text-sm font-semibold mb-3">场景信息</h4>
+                        {currentResult.scene_type ? (
+                          <div className="space-y-3">
+                            <div className="p-3 rounded-lg bg-[var(--muted)]">
+                              <div className="flex items-center gap-2 mb-1">
+                                <ScanSearch className="w-4 h-4 text-[var(--primary)]" />
+                                <span className="text-sm font-medium">{currentResult.scene_type}</span>
+                              </div>
+                              <p className="text-xs text-[var(--muted-foreground)]">{currentResult.scene_description}</p>
+                            </div>
+
+                            {currentResult.alerts && currentResult.alerts.length > 0 && (
+                              <div className="p-3 rounded-lg border border-[var(--error)]/30 bg-[var(--error)]/5">
+                                <p className="text-xs font-medium text-[var(--error)] mb-1">告警信息</p>
+                                {currentResult.alerts.map((alert: string, i: number) => (
+                                  <p key={i} className="text-xs text-[var(--error)]/80">{alert}</p>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <p className="text-xs text-[var(--muted-foreground)]">{currentResult.error || "无场景信息"}</p>
+                        )}
+                      </div>
+
+                      {/* Objects Table */}
+                      <div className="glass rounded-xl p-4">
+                        <h4 className="text-sm font-semibold mb-3">检测目标列表</h4>
+                        {currentResult.objects && currentResult.objects.length > 0 ? (
                           <div className="overflow-x-auto">
                             <table className="w-full text-xs">
                               <thead>
                                 <tr className="text-[var(--muted-foreground)] border-b border-[var(--outline-variant)]">
                                   <th className="pb-2 text-left">标签</th>
-                                  <th className="pb-2 text-left">类别</th>
                                   <th className="pb-2 text-left">置信度</th>
                                   <th className="pb-2 text-left">属性</th>
                                 </tr>
@@ -425,7 +501,6 @@ export default function UploadDetectPage() {
                                         {obj.label || obj.category}
                                       </span>
                                     </td>
-                                    <td className="py-2">{obj.category}</td>
                                     <td className="py-2">
                                       <span className={`font-medium ${(obj.confidence * 100) >= 70 ? "text-[var(--success)]" : "text-[var(--warning)]"}`}>
                                         {(obj.confidence * 100).toFixed(1)}%
@@ -437,13 +512,26 @@ export default function UploadDetectPage() {
                               </tbody>
                             </table>
                           </div>
-                        </div>
-                      ) : (
-                        <div className="flex items-center justify-center h-32 text-[var(--muted-foreground)] text-sm">
-                          {currentResult.error || "无识别结果"}
-                        </div>
-                      )}
+                        ) : (
+                          <div className="flex items-center justify-center h-20 text-[var(--muted-foreground)] text-sm">
+                            {currentResult.error || "无识别结果"}
+                          </div>
+                        )}
+                      </div>
                     </div>
+
+                    {/* Task Link */}
+                    {taskId && (
+                      <div className="flex items-center justify-center gap-2 py-2">
+                        <span className="text-xs text-[var(--muted-foreground)]">检测任务已保存</span>
+                        <a
+                          href={`/detect-tasks?task=${taskId}`}
+                          className="text-xs text-[var(--primary)] hover:underline flex items-center gap-1"
+                        >
+                          在检测任务中查看 <ArrowRight className="w-3 h-3" />
+                        </a>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
@@ -458,7 +546,7 @@ export default function UploadDetectPage() {
                 检测参数
               </h3>
 
-              {/* Scene Selection - drives label selection */}
+              {/* Scene Selection */}
               <div>
                 <label className="text-xs text-[var(--muted-foreground)] mb-1.5 flex items-center gap-1">
                   <MapPin className="w-3 h-3" /> 识别场景（可选）
@@ -502,7 +590,7 @@ export default function UploadDetectPage() {
                 </div>
               </div>
 
-              {/* Label Categories - loaded from API, grouped by category */}
+              {/* Label Categories */}
               <div>
                 <label className="text-xs text-[var(--muted-foreground)] mb-1.5 flex items-center gap-1">
                   <Tag className="w-3 h-3" /> 识别标签（来自标签管理）
@@ -697,85 +785,22 @@ export default function UploadDetectPage() {
                 </div>
               </div>
             </div>
-
-            {/* Video Preview */}
-            <div className="glass rounded-xl p-5">
-              <h3 className="text-sm font-semibold mb-3">视频预览</h3>
-              <div className="aspect-video bg-[var(--muted)] rounded-lg flex items-center justify-center">
-                <div className="text-center">
-                  <Video className="w-10 h-10 text-[var(--muted-foreground)]/40 mx-auto mb-2" />
-                  <p className="text-xs text-[var(--muted-foreground)]/60">启动视频流后将在此显示实时画面</p>
-                </div>
-              </div>
-            </div>
           </div>
 
-          {/* Right: Video Config Panel */}
           <div className="space-y-4">
             <div className="glass rounded-xl p-5 space-y-5">
               <h3 className="text-sm font-semibold flex items-center gap-2">
                 <Settings2 className="w-4 h-4 text-[var(--primary)]" />
-                检测参数
+                视频检测参数
               </h3>
 
-              {/* Scene Selection */}
-              <div>
-                <label className="text-xs text-[var(--muted-foreground)] mb-1.5 flex items-center gap-1">
-                  <MapPin className="w-3 h-3" /> 识别场景
-                </label>
-                <div className="relative">
-                  <select
-                    value={selectedSceneId}
-                    onChange={(e) => handleSceneChange(e.target.value)}
-                    className="w-full bg-[var(--muted)] border border-[var(--outline-variant)] rounded-lg px-3 py-2 text-sm appearance-none focus:outline-none focus:ring-1 focus:ring-[var(--primary)]"
-                  >
-                    <option value="">全部标签</option>
-                    {scenes.map((scene) => (
-                      <option key={scene.id} value={scene.id}>{scene.name}</option>
-                    ))}
-                  </select>
-                  <ChevronDown className="absolute right-3 top-2.5 w-4 h-4 text-[var(--muted-foreground)] pointer-events-none" />
-                </div>
-              </div>
-
-              {/* Threshold */}
-              <div>
-                <label className="text-xs text-[var(--muted-foreground)] mb-1.5 block">
-                  检测阈值: {threshold.toFixed(2)}
-                </label>
-                <input
-                  type="range"
-                  min={0}
-                  max={1}
-                  step={0.05}
-                  value={threshold}
-                  onChange={(e) => setThreshold(parseFloat(e.target.value))}
-                  className="w-full accent-[var(--primary)]"
-                />
-              </div>
-
-              {/* Labels for video */}
               <div>
                 <label className="text-xs text-[var(--muted-foreground)] mb-1.5 flex items-center gap-1">
                   <Tag className="w-3 h-3" /> 识别标签
                 </label>
-                <div className="flex flex-wrap gap-1.5 max-h-48 overflow-y-auto">
-                  {labels.map((label) => (
-                    <button
-                      key={label.id}
-                      onClick={() => toggleLabel(label.id)}
-                      className={`px-2.5 py-1 rounded-md text-xs transition-colors flex items-center gap-1 ${
-                        selectedLabelIds.includes(label.id)
-                          ? "text-white"
-                          : "bg-[var(--muted)] text-[var(--muted-foreground)]"
-                      }`}
-                      style={selectedLabelIds.includes(label.id) ? { backgroundColor: label.color } : undefined}
-                    >
-                      <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: label.color }} />
-                      {label.name}
-                    </button>
-                  ))}
-                </div>
+                <p className="text-xs text-[var(--muted-foreground)]/60">
+                  使用标签管理中已配置的标签
+                </p>
               </div>
 
               <button className="w-full py-2.5 rounded-lg text-sm font-medium bg-gradient-to-r from-[var(--primary)] to-[var(--accent)] text-[var(--on-primary)] hover:opacity-90 flex items-center justify-center gap-2">

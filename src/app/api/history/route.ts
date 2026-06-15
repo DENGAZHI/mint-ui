@@ -25,17 +25,28 @@ export async function GET(request: NextRequest) {
     if (error) throw new Error(`查询任务历史失败: ${error.message}`);
 
     // 获取总数
-    let countQuery = client.from("tasks").select("*", { count: "exact", head: true });
+    let countQuery = client.from("tasks").select("id", { count: "exact", head: true });
     if (taskType) {
       countQuery = countQuery.eq("task_type", taskType);
     }
     const { count, error: countError } = await countQuery;
     if (countError) throw new Error(`查询任务总数失败: ${countError.message}`);
 
+    // 为每个任务获取结果数量
+    const tasksWithCounts = await Promise.all(
+      (data || []).map(async (task: { id: string; [key: string]: unknown }) => {
+        const { count: resultCount } = await client
+          .from("results")
+          .select("id", { count: "exact", head: true })
+          .eq("task_id", task.id);
+        return { ...task, result_count: resultCount || 0 };
+      })
+    );
+
     return NextResponse.json({
       success: true,
       data: {
-        tasks: data,
+        tasks: tasksWithCounts,
         total: count || 0,
         page,
         page_size: pageSize,

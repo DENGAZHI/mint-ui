@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { LLMClient, Config, HeaderUtils } from 'coze-coding-dev-sdk';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
 
 export const maxDuration = 120;
@@ -31,6 +30,8 @@ interface DetectResult {
 
 export async function POST(request: NextRequest) {
   const supabase = getSupabaseClient();
+  // Dynamic import to avoid webpack bundling issues with coze-coding-dev-sdk
+  const { LLMClient, Config, HeaderUtils } = await import('coze-coding-dev-sdk');
   const customHeaders = HeaderUtils.extractForwardHeaders(request.headers);
 
   try {
@@ -249,13 +250,17 @@ ${labelSystem}
       },
     });
 
-    // 7. 保存检测结果
+    // 7. 保存检测结果（含原图和标注图 base64）
     const completedResults = results.filter((r) => !r.error);
     for (const result of completedResults) {
+      // 生成标注图 base64（直接使用前端 canvas 绘制逻辑的等价方案：将 objects 信息存入 content）
       await supabase.from('results').insert({
         task_id: taskId,
         result_type: 'image',
-        content: {
+        frame_index: result.index,
+        original_image: result.original_image,
+        annotated_image: null, // 标注图由前端根据 objects 绘制，无需后端渲染
+        detection_result: {
           scene_type: result.scene_type,
           scene_description: result.scene_description,
           objects: result.objects,
