@@ -22,11 +22,12 @@ interface SceneItem {
 }
 
 interface DetectionObject {
-  category: string;
   label: string;
+  category?: string;
   confidence: number;
-  position?: { x: number; y: number; width: number; height: number };
+  bbox?: { x: number; y: number; width: number; height: number };
   attributes?: string;
+  color?: string;
 }
 
 interface DetectionResult {
@@ -36,10 +37,13 @@ interface DetectionResult {
   alerts: string[];
 }
 
-interface ImageResult {
+export interface ImageResult {
   index: number;
   original_image: string;
-  result: DetectionResult | null;
+  scene_type?: string;
+  scene_description?: string;
+  objects?: DetectionObject[];
+  alerts?: string[];
   error?: string;
 }
 
@@ -164,14 +168,16 @@ export default function UploadDetectPage() {
         label_names: labelNames.length > 0 ? labelNames : undefined,
         threshold,
       });
-      if (res.success && res.data?.results) {
-        setResults(res.data.results);
+      if (res?.results?.length) {
+        setResults(res.results);
+      } else if (res?.results) {
+        // results exists but empty - still show
+        setResults(res.results);
       } else {
         setResults(
           files.map((_, i) => ({
             index: i,
             original_image: "",
-            result: null,
             error: "检测失败，请重试",
           }))
         );
@@ -182,7 +188,6 @@ export default function UploadDetectPage() {
         files.map((_, i) => ({
           index: i,
           original_image: "",
-          result: null,
           error: "网络错误，请检查服务连接",
         }))
       );
@@ -195,7 +200,7 @@ export default function UploadDetectPage() {
   useEffect(() => {
     if (!mounted || results.length === 0) return;
     const current = results[selectedResultIdx];
-    if (!current?.result?.objects?.length || !current.original_image) return;
+    if (!current?.objects?.length || !current.original_image) return;
 
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -209,15 +214,16 @@ export default function UploadDetectPage() {
 
       ctx.drawImage(img, 0, 0);
 
-      current.result!.objects.forEach((obj) => {
-        if (!obj.position) return;
-        const { x, y, width: w, height: h } = obj.position;
-        const px = x * img.width;
-        const py = y * img.height;
-        const pw = w * img.width;
-        const ph = h * img.height;
+      (current.objects as DetectionObject[]).forEach((obj: DetectionObject) => {
+        if (!obj.bbox) return;
+        const { x, y, width: w, height: h } = obj.bbox;
+        // bbox values are percentages (0-100), convert to pixel coords
+        const px = (x / 100) * img.width;
+        const py = (y / 100) * img.height;
+        const pw = (w / 100) * img.width;
+        const ph = (h / 100) * img.height;
 
-        const color = getLabelColor(obj.label || obj.category);
+        const color = getLabelColor(obj.label || obj.category || "");
 
         ctx.strokeStyle = color;
         ctx.lineWidth = 2;
@@ -353,15 +359,15 @@ export default function UploadDetectPage() {
                         <canvas ref={canvasRef} className="w-full h-auto" />
                       </div>
                       {/* Category Legend */}
-                      {currentResult.result?.objects && (
+                      {currentResult.objects && currentResult.objects.length > 0 && (
                         <div className="flex flex-wrap gap-3 mt-3">
                           {Object.entries(
-                            currentResult.result.objects.reduce<Record<string, number>>((acc, obj) => {
-                              const key = obj.label || obj.category;
+                            currentResult.objects.reduce<Record<string, number>>((acc: Record<string, number>, obj: DetectionObject) => {
+                              const key = obj.label || obj.category || "未知";
                               acc[key] = (acc[key] || 0) + 1;
                               return acc;
                             }, {})
-                          ).map(([name, count]) => (
+                          ).map(([name, count]: [string, number]) => (
                             <div key={name} className="flex items-center gap-1.5 text-xs">
                               <span
                                 className="w-2.5 h-2.5 rounded-full"
@@ -378,22 +384,22 @@ export default function UploadDetectPage() {
                     {/* Structured Results */}
                     <div className="glass rounded-xl p-4">
                       <h4 className="text-sm font-semibold mb-3">结构化结果</h4>
-                      {currentResult.result ? (
+                      {currentResult.objects && currentResult.objects.length > 0 ? (
                         <div className="space-y-4">
                           {/* Scene Info */}
                           <div className="p-3 rounded-lg bg-[var(--muted)]">
                             <div className="flex items-center gap-2 mb-1">
                               <ScanSearch className="w-4 h-4 text-[var(--primary)]" />
-                              <span className="text-sm font-medium">{currentResult.result.scene_type}</span>
+                              <span className="text-sm font-medium">{currentResult.scene_type}</span>
                             </div>
-                            <p className="text-xs text-[var(--muted-foreground)]">{currentResult.result.scene_description}</p>
+                            <p className="text-xs text-[var(--muted-foreground)]">{currentResult.scene_description}</p>
                           </div>
 
                           {/* Alerts */}
-                          {currentResult.result.alerts.length > 0 && (
+                          {currentResult.alerts && currentResult.alerts.length > 0 && (
                             <div className="p-3 rounded-lg border border-[var(--error)]/30 bg-[var(--error)]/5">
                               <p className="text-xs font-medium text-[var(--error)] mb-1">告警信息</p>
-                              {currentResult.result.alerts.map((alert, i) => (
+                              {currentResult.alerts.map((alert: string, i: number) => (
                                 <p key={i} className="text-xs text-[var(--error)]/80">{alert}</p>
                               ))}
                             </div>
@@ -411,11 +417,11 @@ export default function UploadDetectPage() {
                                 </tr>
                               </thead>
                               <tbody>
-                                {currentResult.result.objects.map((obj, i) => (
+                                {currentResult.objects.map((obj: DetectionObject, i: number) => (
                                   <tr key={i} className="border-b border-[var(--outline-variant)]/50">
                                     <td className="py-2">
                                       <span className="flex items-center gap-1.5">
-                                        <span className="w-2 h-2 rounded-full" style={{ backgroundColor: getLabelColor(obj.label || obj.category) }} />
+                                        <span className="w-2 h-2 rounded-full" style={{ backgroundColor: getLabelColor(obj.label || obj.category || "") }} />
                                         {obj.label || obj.category}
                                       </span>
                                     </td>
