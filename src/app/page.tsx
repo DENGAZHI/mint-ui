@@ -198,8 +198,8 @@ export default function DashboardPage() {
             <ImagePlus className="w-6 h-6 text-[var(--success)]" />
           </div>
           <div>
-            <p className="text-sm font-semibold text-[var(--foreground)]">图片检测</p>
-            <p className="text-xs text-[var(--muted-foreground)]">上传图片进行智能分析</p>
+            <p className="text-sm font-semibold text-[var(--foreground)]">图片智能检测</p>
+            <p className="text-xs text-[var(--muted-foreground)]">多模态AI识别各类场景</p>
           </div>
         </a>
         <a

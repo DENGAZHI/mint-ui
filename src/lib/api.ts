@@ -35,7 +35,7 @@ export const algorithmApi = {
     request<void>(`/api/algorithms/${id}`, { method: "DELETE" }),
 };
 
-// 图片上传
+// 图片上传（兼容旧接口）
 export const uploadApi = {
   upload: async (files: File[], dagName: string) => {
     const formData = new FormData();
@@ -48,6 +48,22 @@ export const uploadApi = {
     });
     const data = await res.json();
     if (!data.success) throw new Error(data.error || "上传失败");
+    return data.data;
+  },
+};
+
+// 多模态智能检测
+export const detectApi = {
+  detect: async (files: File[]) => {
+    const formData = new FormData();
+    files.forEach((f) => formData.append("images", f));
+
+    const res = await fetch(`${BASE_URL}/api/detect`, {
+      method: "POST",
+      body: formData,
+    });
+    const data = await res.json();
+    if (!data.success) throw new Error(data.error || "检测失败");
     return data.data;
   },
 };
