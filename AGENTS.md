@@ -26,18 +26,15 @@ SAIDA算法调度平台 - 集成AI视觉分析，提供从数据采集、标注�
 │   │   ├── upload-detect/        # 智能预检-上传检测
 │   │   ├── detect-tasks/         # 智能预检-检测任务
 │   │   ├── data-center/          # 智能预检-数据中心
-│   │   ├── training-tasks/       # 模型训练-训练任务
-│   │   ├── model-library/        # 模型训练-模型库（已废弃）
-│   │   ├── validation/           # 验证平台-模型验证（已废弃）
 │   │   ├── label-management/     # 标签系统-标签管理
 │   │   ├── model-management/     # 模型管理-模型配置
 │   │   ├── token-usage/          # 模型管理-用量统计
-│   │   ├── workflow-designer/    # 智能工作流-流程设计器（已废弃）
-│   │   ├── workflow-instances/   # 智能工作流-流程实例（已废弃）
 │   │   └── api/                  # API 路由
 │   │       ├── algorithms/       # 算法 CRUD
 │   │       ├── detect/           # 多模态LLM图片识别（支持model_id+token追踪）
+│   │       ├── detect-video/     # 多模态LLM视频帧检测
 │   │       ├── models/           # 模型管理 CRUD
+│   │       ├── scenes/           # 场景管理（含标签绑定）
 │   │       ├── token-usage/      # Token消耗统计
 │   │       ├── upload/           # 图片上传与检测（旧）
 │   │       ├── video/start/      # 视频流启动
@@ -70,9 +67,12 @@ SAIDA算法调度平台 - 集成AI视觉分析，提供从数据采集、标注�
 | `/api/algorithms` | GET/POST | 算法列表/创建 |
 | `/api/algorithms/[id]` | PUT/DELETE | 算法更新/删除 |
 | `/api/detect` | POST | 多模态LLM图片识别（支持model_id+token追踪） |
+| `/api/detect-video` | POST | 多模态LLM视频帧检测（支持视频文件/流地址） |
 | `/api/models` | GET/POST | 模型列表/创建 |
 | `/api/models/[id]` | PUT/DELETE | 模型更新/删除 |
-| `/api/token-usage` | GET | Token消耗统计 |
+| `/api/scenes` | GET/POST | 场景列表/创建（含标签绑定） |
+| `/api/scenes/[id]` | PUT/DELETE | 场景更新/删除（含标签绑定更新） |
+| `/api/token-usage` | GET/POST | Token消耗统计/记录 |
 | `/api/upload` | POST | 图片上传与检测（旧） |
 | `/api/video/start` | POST | 启动视频流任务 |
 | `/api/video/stop/[taskId]` | POST | 停止视频流任务 |
@@ -80,7 +80,6 @@ SAIDA算法调度平台 - 集成AI视觉分析，提供从数据采集、标注�
 | `/api/history` | GET | 任务历史列表 |
 | `/api/history/[taskId]` | GET/DELETE | 任务详情/删除 |
 | `/api/init-data` | POST | 初始化默认数据 |
-| `/ws/video` | WebSocket | 视频检测实时推送 |
 
 ## 开发规范
 

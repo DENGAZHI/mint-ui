@@ -3,6 +3,28 @@ import { getSupabaseClient } from '@/storage/database/supabase-client';
 
 export const maxDuration = 120;
 
+// 估算文本的 token 数量（中文约1.5 tokens/字，英文约1.3 tokens/word，图片按固定值估算）
+function estimateTokens(text: string): number {
+  if (!text) return 0;
+  // 中文部分：约1.5 tokens/字符
+  const chineseChars = (text.match(/[\u4e00-\u9fff]/g) || []).length;
+  // 英文部分：约1.3 tokens/word
+  const englishWords = (text.match(/[a-zA-Z]+/g) || []).length;
+  // 其他字符（数字、标点、空格等）：约0.5 tokens/字符
+  const otherChars = text.length - chineseChars - (text.match(/[a-zA-Z]+/g) || []).join('').length;
+  return Math.ceil(chineseChars * 1.5 + englishWords * 1.3 + otherChars * 0.5);
+}
+
+// 估算图片 token 数量（根据分辨率，大约 85 tokens per 512x512 tile）
+function estimateImageTokens(base64Length: number): number {
+  // base64 长度大约是原始数据的 4/3 倍
+  const approxBytes = base64Length * 0.75;
+  // 假设 JPEG 压缩比约 10:1，估算像素数
+  const approxPixels = approxBytes * 10;
+  const tiles = Math.max(1, Math.ceil(Math.sqrt(approxPixels) / 512) ** 2);
+  return tiles * 85 + 170; // 每tile 85 tokens + 基础开销
+}
+
 interface LabelItem {
   id: string;
   name: string;
@@ -258,11 +280,36 @@ ${objectsFormat}
 
         const content = response.content || '';
 
-        // 提取 token 用量
+        // 提取 token 用量（SDK可能不返回usage，使用估算）
         const usage = (response as unknown as Record<string, unknown>).usage as { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number } | undefined;
-        if (usage) {
+        if (usage && (usage.prompt_tokens || usage.completion_tokens)) {
           totalInputTokens += usage.prompt_tokens || 0;
           totalOutputTokens += usage.completion_tokens || 0;
+        } else {
+          // 估算 token：输入（system + user messages + 图片）+ 输出（content）
+          let estimatedInput = 0;
+          for (const msg of messages) {
+            if (typeof msg.content === 'string') {
+              estimatedInput += estimateTokens(msg.content);
+            } else if (Array.isArray(msg.content)) {
+              for (const part of msg.content) {
+                if (part.type === 'text' && part.text) {
+                  estimatedInput += estimateTokens(part.text);
+                } else if (part.type === 'image_url' && part.image_url?.url) {
+                  // base64 图片估算
+                  const base64Data = part.image_url.url;
+                  if (base64Data.startsWith('data:')) {
+                    const base64Part = base64Data.split(',')[1] || '';
+                    estimatedInput += estimateImageTokens(base64Part.length);
+                  } else {
+                    estimatedInput += 1000; // URL 图片固定估算
+                  }
+                }
+              }
+            }
+          }
+          totalInputTokens += estimatedInput;
+          totalOutputTokens += estimateTokens(content);
         }
 
         // 解析 JSON
@@ -481,6 +528,9 @@ ${objectsFormat}
           input_tokens: totalInputTokens,
           output_tokens: totalOutputTokens,
           total_tokens: totalInputTokens + totalOutputTokens,
+          input_cost: selectedModel ? (totalInputTokens / 1000) * (Number(selectedModel.input_price_per_1k) || 0) : 0,
+          output_cost: selectedModel ? (totalOutputTokens / 1000) * (Number(selectedModel.output_price_per_1k) || 0) : 0,
+          total_cost: selectedModel ? (totalInputTokens / 1000) * (Number(selectedModel.input_price_per_1k) || 0) + (totalOutputTokens / 1000) * (Number(selectedModel.output_price_per_1k) || 0) : 0,
         },
         results,
       },

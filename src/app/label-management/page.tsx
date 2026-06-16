@@ -39,6 +39,8 @@ export default function LabelManagementPage() {
   const [newSceneName, setNewSceneName] = useState("");
   const [newSceneDesc, setNewSceneDesc] = useState("");
   const [selectedSceneLabels, setSelectedSceneLabels] = useState<string[]>([]);
+  const [editingSceneId, setEditingSceneId] = useState<string | null>(null);
+  const [editingSceneLabels, setEditingSceneLabels] = useState<string[]>([]);
   const [error, setError] = useState("");
 
   const loadData = useCallback(async () => {
@@ -151,6 +153,24 @@ export default function LabelManagementPage() {
       const json = await res.json();
       if (json.success) loadData();
       else setError(json.error || "删除失败");
+    } catch { setError("网络错误"); }
+  };
+
+  const updateSceneLabels = async (sceneId: string, labelIds: string[]) => {
+    try {
+      const res = await fetch("/api/scenes", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: sceneId, label_ids: labelIds }),
+      });
+      const json = await res.json();
+      if (json.success) {
+        setEditingSceneId(null);
+        setEditingSceneLabels([]);
+        loadData();
+      } else {
+        setError(json.error || "更新失败");
+      }
     } catch { setError("网络错误"); }
   };
 
@@ -395,6 +415,12 @@ export default function LabelManagementPage() {
                   <div className="flex items-center gap-2">
                     <span className="text-xs text-[var(--muted-foreground)]">{scene.labels?.length || 0} 个标签</span>
                     <button
+                      onClick={() => { setEditingSceneId(scene.id); setEditingSceneLabels(scene.labels?.map((l) => l.id) || []); }}
+                      className="p-1 rounded hover:bg-[var(--primary)]/10 text-[var(--muted-foreground)] hover:text-[var(--primary)] transition-colors"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" />
+                    </button>
+                    <button
                       onClick={() => deleteScene(scene.id)}
                       className="p-1 rounded hover:bg-[var(--error)]/10 text-[var(--muted-foreground)] hover:text-[var(--error)] transition-colors"
                     >
@@ -403,18 +429,46 @@ export default function LabelManagementPage() {
                   </div>
                 </div>
                 {scene.description && <p className="text-xs text-[var(--muted-foreground)]">{scene.description}</p>}
-                <div className="flex flex-wrap gap-1.5">
-                  {scene.labels?.map((l) => (
-                    <span
-                      key={l.id}
-                      className="px-2 py-0.5 rounded-full text-xs flex items-center gap-1"
-                      style={{ backgroundColor: `${l.color}20`, color: l.color }}
-                    >
-                      <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: l.color }} />
-                      {l.name}
-                    </span>
-                  ))}
-                </div>
+                {editingSceneId === scene.id ? (
+                  <div className="space-y-2 pt-1 border-t border-white/[0.06]">
+                    <label className="text-xs text-[var(--muted-foreground)] block">编辑标签绑定</label>
+                    <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto">
+                      {labels.filter((l) => l.is_enabled).map((label) => (
+                        <button
+                          key={label.id}
+                          onClick={() => setEditingSceneLabels((prev) => prev.includes(label.id) ? prev.filter((id) => id !== label.id) : [...prev, label.id])}
+                          className={`px-2.5 py-1 rounded-md text-xs transition-colors flex items-center gap-1 ${
+                            editingSceneLabels.includes(label.id) ? "text-white" : "bg-[var(--muted)] text-[var(--muted-foreground)]"
+                          }`}
+                          style={editingSceneLabels.includes(label.id) ? { backgroundColor: label.color } : undefined}
+                        >
+                          <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: label.color }} />
+                          {label.name}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="flex justify-end gap-2">
+                      <button onClick={() => { setEditingSceneId(null); setEditingSceneLabels([]); }} className="px-2.5 py-1 rounded-lg text-xs bg-[var(--muted)] text-[var(--on-surface)]">取消</button>
+                      <button onClick={() => updateSceneLabels(scene.id, editingSceneLabels)} className="px-2.5 py-1 rounded-lg text-xs bg-[var(--primary)] text-[var(--on-primary)]">保存</button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap gap-1.5">
+                    {scene.labels?.map((l) => (
+                      <span
+                        key={l.id}
+                        className="px-2 py-0.5 rounded-full text-xs flex items-center gap-1"
+                        style={{ backgroundColor: `${l.color}20`, color: l.color }}
+                      >
+                        <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: l.color }} />
+                        {l.name}
+                      </span>
+                    ))}
+                    {(!scene.labels || scene.labels.length === 0) && (
+                      <span className="text-xs text-[var(--muted-foreground)]/60">未绑定标签，点击编辑按钮添加</span>
+                    )}
+                  </div>
+                )}
               </div>
             ))}
           </div>

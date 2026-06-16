@@ -60,8 +60,15 @@ const OUTPUT_MODE_OPTIONS: { value: OutputMode; label: string; desc: string }[] 
 ];
 
 export default function UploadDetectPage() {
+  const [inputMode, setInputMode] = useState<'image' | 'video'>('image');
   const [files, setFiles] = useState<File[]>([]);
   const [previews, setPreviews] = useState<string[]>([]);
+  const [videoFile, setVideoFile] = useState<File | null>(null);
+  const [videoPreview, setVideoPreview] = useState<string | null>(null);
+  const [streamUrl, setStreamUrl] = useState('');
+  const [streamType, setStreamType] = useState<'rtsp' | 'gb28181' | 'hls'>('rtsp');
+  const [frameInterval, setFrameInterval] = useState(2);
+  const [videoInputType, setVideoInputType] = useState<'file' | 'stream'>('file');
   const [labels, setLabels] = useState<Label[]>([]);
   const [scenes, setScenes] = useState<Scene[]>([]);
   const [selectedLabels, setSelectedLabels] = useState<string[]>([]);
@@ -75,7 +82,7 @@ export default function UploadDetectPage() {
   const [zoomedObjects, setZoomedObjects] = useState<DetectionObject[] | null>(null);
   const [models, setModels] = useState<ModelItem[]>([]);
   const [selectedModelId, setSelectedModelId] = useState<string>('');
-  const [lastTokenUsage, setLastTokenUsage] = useState<{ input_tokens: number; output_tokens: number; total_tokens: number; model_name: string } | null>(null);
+  const [lastTokenUsage, setLastTokenUsage] = useState<{ input_tokens: number; output_tokens: number; total_tokens: number; input_cost: number; output_cost: number; total_cost: number; model_name: string } | null>(null);
 
   useEffect(() => {
     loadLabels();
@@ -92,7 +99,7 @@ export default function UploadDetectPage() {
 
   const loadScenes = async () => {
     try {
-      const data = await sceneApi.list();
+      const data = await sceneApi.list(true);
       setScenes((data || []) as unknown as Scene[]);
     } catch { /* ignore */ }
   };
@@ -119,6 +126,16 @@ export default function UploadDetectPage() {
 
     const newPreviews = newFiles.map((f) => URL.createObjectURL(f));
     setPreviews(newPreviews);
+  };
+
+  // Handle video file selection
+  const handleVideoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setVideoFile(file);
+    setVideoPreview(URL.createObjectURL(file));
+    setResults([]);
+    setCurrentResultIdx(0);
   };
 
   // Handle scene selection
@@ -152,6 +169,10 @@ export default function UploadDetectPage() {
 
   // Start detection
   const handleDetect = async () => {
+    if (inputMode === 'video') {
+      await handleVideoDetect();
+      return;
+    }
     if (files.length === 0) return;
     setDetecting(true);
     setResults([]);
@@ -174,11 +195,64 @@ export default function UploadDetectPage() {
           input_tokens: res.token_usage.input_tokens,
           output_tokens: res.token_usage.output_tokens,
           total_tokens: res.token_usage.total_tokens,
+          input_cost: res.token_usage.input_cost || 0,
+          output_cost: res.token_usage.output_cost || 0,
+          total_cost: res.token_usage.total_cost || 0,
           model_name: res.model?.name || '未知',
         });
       }
     } catch {
       setResults([{ index: 0, original_image: '', error: '检测失败，请重试' }]);
+    } finally {
+      setDetecting(false);
+    }
+  };
+
+  const handleVideoDetect = async () => {
+    if (!videoFile && !streamUrl) return;
+    setDetecting(true);
+    setResults([]);
+    setLastTokenUsage(null);
+
+    try {
+      const formData = new FormData();
+      if (videoFile) {
+        formData.append('video', videoFile);
+      } else {
+        formData.append('stream_url', streamUrl);
+        formData.append('stream_type', streamType);
+      }
+      formData.append('model_id', selectedModelId || '');
+      formData.append('label_names', JSON.stringify(selectedLabels.length > 0 ? selectedLabels : labels.map((l) => l.name)));
+      formData.append('output_mode', outputMode);
+      formData.append('frame_interval', String(frameInterval));
+      formData.append('max_frames', '30');
+
+      const response = await fetch('/api/detect-video', { method: 'POST', body: formData });
+      const json = await response.json();
+
+      if (json.success && json.data) {
+        const data = json.data;
+        if (data.results) {
+          setResults(data.results);
+          setCurrentResultIdx(0);
+        }
+        if (data.token_usage) {
+          setLastTokenUsage({
+            input_tokens: data.token_usage.input_tokens,
+            output_tokens: data.token_usage.output_tokens,
+            total_tokens: data.token_usage.total_tokens,
+            input_cost: data.token_usage.input_cost || 0,
+            output_cost: data.token_usage.output_cost || 0,
+            total_cost: data.token_usage.total_cost || 0,
+            model_name: data.model?.name || '未知',
+          });
+        }
+      } else {
+        setResults([{ index: 0, original_image: '', error: json.error || '视频检测失败' }]);
+      }
+    } catch {
+      setResults([{ index: 0, original_image: '', error: '视频检测失败，请重试' }]);
     } finally {
       setDetecting(false);
     }
@@ -245,25 +319,151 @@ export default function UploadDetectPage() {
         <div className="flex-1 min-w-0 space-y-6">
           {/* Upload area */}
           <div className="bg-white/[0.04] backdrop-blur-md border border-white/[0.08] rounded-2xl p-6">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-semibold text-white">上传图片</h2>
-              {files.length > 0 && (
-                <button
-                  onClick={() => { setFiles([]); setPreviews([]); setResults([]); }}
-                  className="text-xs text-red-400 hover:text-red-300"
-                >
-                  清空
-                </button>
-              )}
+            {/* Input mode tabs */}
+            <div className="flex items-center gap-1 mb-4 p-1 bg-white/[0.04] rounded-lg w-fit">
+              <button
+                onClick={() => setInputMode('image')}
+                className={`px-4 py-1.5 rounded-md text-sm font-medium transition-all ${
+                  inputMode === 'image' ? 'bg-[#7C5CFF]/20 text-[#7C5CFF]' : 'text-white/40 hover:text-white/60'
+                }`}
+              >
+                图片上传
+              </button>
+              <button
+                onClick={() => setInputMode('video')}
+                className={`px-4 py-1.5 rounded-md text-sm font-medium transition-all ${
+                  inputMode === 'video' ? 'bg-[#7C5CFF]/20 text-[#7C5CFF]' : 'text-white/40 hover:text-white/60'
+                }`}
+              >
+                视频检测
+              </button>
             </div>
-            <label className="flex flex-col items-center justify-center h-40 border-2 border-dashed border-white/10 rounded-xl cursor-pointer hover:border-[#7C5CFF]/50 transition-colors">
-              <svg className="w-10 h-10 text-white/30 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-              </svg>
-              <span className="text-sm text-white/40">拖拽或点击上传</span>
-              <span className="text-xs text-white/20 mt-1">JPEG / PNG / BMP / TIFF · 最多 20 张</span>
-              <input type="file" multiple accept="image/*" className="hidden" onChange={handleFileChange} />
-            </label>
+
+            {inputMode === 'image' ? (
+              <>
+                <div className="flex items-center justify-between mb-4">
+                  <h2 className="text-lg font-semibold text-white">上传图片</h2>
+                  {files.length > 0 && (
+                    <button
+                      onClick={() => { setFiles([]); setPreviews([]); setResults([]); }}
+                      className="text-xs text-red-400 hover:text-red-300"
+                    >
+                      清空
+                    </button>
+                  )}
+                </div>
+                <label className="flex flex-col items-center justify-center h-40 border-2 border-dashed border-white/10 rounded-xl cursor-pointer hover:border-[#7C5CFF]/50 transition-colors">
+                  <svg className="w-10 h-10 text-white/30 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                  </svg>
+                  <span className="text-sm text-white/40">拖拽或点击上传</span>
+                  <span className="text-xs text-white/20 mt-1">JPEG / PNG / BMP / TIFF · 最多 20 张</span>
+                  <input type="file" multiple accept="image/*" className="hidden" onChange={handleFileChange} />
+                </label>
+              </>
+            ) : (
+              <>
+                <div className="flex items-center justify-between mb-4">
+                  <h2 className="text-lg font-semibold text-white">视频检测</h2>
+                  {(videoFile || streamUrl) && (
+                    <button
+                      onClick={() => { setVideoFile(null); setStreamUrl(''); setResults([]); }}
+                      className="text-xs text-red-400 hover:text-red-300"
+                    >
+                      清空
+                    </button>
+                  )}
+                </div>
+                {/* Video input mode: file or stream */}
+                <div className="flex gap-2 mb-4">
+                  <button
+                    onClick={() => setVideoInputType('file')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                      videoInputType === 'file' ? 'bg-[#7C5CFF]/20 text-[#7C5CFF] border border-[#7C5CFF]/30' : 'text-white/40 border border-white/10'
+                    }`}
+                  >
+                    上传视频文件
+                  </button>
+                  <button
+                    onClick={() => setVideoInputType('stream')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                      videoInputType === 'stream' ? 'bg-[#7C5CFF]/20 text-[#7C5CFF] border border-[#7C5CFF]/30' : 'text-white/40 border border-white/10'
+                    }`}
+                  >
+                    视频流地址
+                  </button>
+                </div>
+
+                {videoInputType === 'file' ? (
+                  <label className="flex flex-col items-center justify-center h-40 border-2 border-dashed border-white/10 rounded-xl cursor-pointer hover:border-[#7C5CFF]/50 transition-colors">
+                    <svg className="w-10 h-10 text-white/30 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                    </svg>
+                    <span className="text-sm text-white/40">拖拽或点击上传视频</span>
+                    <span className="text-xs text-white/20 mt-1">MP4 / AVI / MOV / MKV · 最长 5 分钟</span>
+                    {videoFile && <span className="text-xs text-[#69E7FF] mt-2">{videoFile.name}</span>}
+                    <input type="file" accept="video/*" className="hidden" onChange={handleVideoChange} />
+                  </label>
+                ) : (
+                  <div className="space-y-3">
+                    {/* Stream type selector */}
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() => setStreamType('gb28181')}
+                        className={`px-3 py-1 rounded-lg text-xs font-medium transition-all ${
+                          streamType === 'gb28181' ? 'bg-[#69E7FF]/20 text-[#69E7FF] border border-[#69E7FF]/30' : 'text-white/40 border border-white/10'
+                        }`}
+                      >
+                        国标 GB/T 28181
+                      </button>
+                      <button
+                        onClick={() => setStreamType('rtsp')}
+                        className={`px-3 py-1 rounded-lg text-xs font-medium transition-all ${
+                          streamType === 'rtsp' ? 'bg-[#69E7FF]/20 text-[#69E7FF] border border-[#69E7FF]/30' : 'text-white/40 border border-white/10'
+                        }`}
+                      >
+                        RTSP
+                      </button>
+                      <button
+                        onClick={() => setStreamType('hls')}
+                        className={`px-3 py-1 rounded-lg text-xs font-medium transition-all ${
+                          streamType === 'hls' ? 'bg-[#69E7FF]/20 text-[#69E7FF] border border-[#69E7FF]/30' : 'text-white/40 border border-white/10'
+                        }`}
+                      >
+                        HLS
+                      </button>
+                    </div>
+                    <input
+                      type="text"
+                      value={streamUrl}
+                      onChange={(e) => setStreamUrl(e.target.value)}
+                      placeholder={
+                        streamType === 'gb28181'
+                          ? '国标设备编码，如 34020000001320000001'
+                          : streamType === 'rtsp'
+                          ? 'RTSP地址，如 rtsp://192.168.1.100:554/stream'
+                          : 'HLS地址，如 http://192.168.1.100:8080/live/stream.m3u8'
+                      }
+                      className="w-full bg-white/[0.06] border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/20 focus:outline-none focus:border-[#7C5CFF]/50"
+                    />
+                  </div>
+                )}
+
+                {/* Frame interval setting */}
+                <div className="mt-4 flex items-center gap-3">
+                  <span className="text-xs text-white/40">帧采样间隔</span>
+                  <input
+                    type="range"
+                    min={1}
+                    max={30}
+                    value={frameInterval}
+                    onChange={(e) => setFrameInterval(Number(e.target.value))}
+                    className="flex-1 accent-[#7C5CFF]"
+                  />
+                  <span className="text-xs text-white/60 w-16 text-right">每 {frameInterval} 秒</span>
+                </div>
+              </>
+            )}
           </div>
 
           {/* Uploaded files preview */}
@@ -595,8 +795,20 @@ export default function UploadDetectPage() {
                   <span className="text-[#69E7FF]">{lastTokenUsage.output_tokens?.toLocaleString()}</span>
                 </div>
                 <div className="flex justify-between pt-1 border-t border-white/[0.06]">
-                  <span className="text-white/30">总消耗</span>
-                  <span className="text-[#62FAD3] font-medium">{lastTokenUsage.total_tokens?.toLocaleString()}</span>
+                  <span className="text-white/30">总 Tokens</span>
+                  <span className="text-[#69E7FF] font-medium">{lastTokenUsage.total_tokens?.toLocaleString()}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-white/30">输入成本</span>
+                  <span className="text-[#FFB020]">¥{lastTokenUsage.input_cost?.toFixed(4)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-white/30">输出成本</span>
+                  <span className="text-[#FFB020]">¥{lastTokenUsage.output_cost?.toFixed(4)}</span>
+                </div>
+                <div className="flex justify-between pt-1 border-t border-white/[0.06]">
+                  <span className="text-white/30">总成本</span>
+                  <span className="text-[#62FAD3] font-medium">¥{lastTokenUsage.total_cost?.toFixed(4)}</span>
                 </div>
               </div>
             </div>
@@ -605,7 +817,7 @@ export default function UploadDetectPage() {
           {/* Start detection button */}
           <button
             onClick={handleDetect}
-            disabled={detecting || files.length === 0}
+            disabled={detecting || (inputMode === 'image' ? files.length === 0 : !videoFile && !streamUrl)}
             className="w-full py-3 rounded-xl font-semibold text-white transition-all disabled:opacity-30 disabled:cursor-not-allowed"
             style={{
               background: detecting
@@ -621,7 +833,7 @@ export default function UploadDetectPage() {
                 </svg>
                 检测中...
               </span>
-            ) : '开始检测'}
+            ) : inputMode === 'video' ? '开始视频检测' : '开始检测'}
           </button>
         </div>
       </div>

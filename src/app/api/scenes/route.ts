@@ -98,3 +98,44 @@ export async function POST(request: NextRequest) {
 
   return NextResponse.json({ success: true, data: scene });
 }
+
+export async function PUT(request: NextRequest) {
+  const supabase = getSupabaseClient();
+  const body = await request.json();
+  const { id, name, description, category, label_ids } = body;
+
+  if (!id) {
+    return NextResponse.json({ success: false, error: '场景ID不能为空' }, { status: 400 });
+  }
+
+  // 更新场景基本信息
+  const updateData: Record<string, unknown> = { updated_at: new Date().toISOString() };
+  if (name !== undefined) updateData.name = name;
+  if (description !== undefined) updateData.description = description;
+  if (category !== undefined) updateData.category = category;
+
+  const { error: updateError } = await supabase
+    .from('scenes')
+    .update(updateData)
+    .eq('id', id);
+
+  if (updateError) {
+    return NextResponse.json({ success: false, error: updateError.message }, { status: 500 });
+  }
+
+  // 更新标签绑定（如果提供了 label_ids）
+  if (label_ids !== undefined && Array.isArray(label_ids)) {
+    // 先删除旧的绑定
+    await supabase.from('scene_labels').delete().eq('scene_id', id);
+    // 插入新的绑定
+    if (label_ids.length > 0) {
+      const rows = label_ids.map((labelId: string) => ({
+        scene_id: id,
+        label_id: labelId,
+      }));
+      await supabase.from('scene_labels').insert(rows);
+    }
+  }
+
+  return NextResponse.json({ success: true });
+}

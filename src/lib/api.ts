@@ -132,6 +132,8 @@ export const sceneApi = {
     request<Array<Record<string, unknown>>>(`/api/scenes${withLabels ? "?with_labels=true" : ""}`),
   create: (data: Record<string, unknown>) =>
     request<Record<string, unknown>>("/api/scenes", { method: "POST", body: JSON.stringify(data) }),
+  update: (data: Record<string, unknown>) =>
+    request<Record<string, unknown>>("/api/scenes", { method: "PUT", body: JSON.stringify(data) }),
   delete: (id: string) =>
     request<void>(`/api/scenes?id=${id}`, { method: "DELETE" }),
 };
