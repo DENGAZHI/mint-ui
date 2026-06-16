@@ -296,6 +296,11 @@ export async function POST(request: NextRequest) {
 2. 你必须只针对这些指定目标进行检测。
 3. 即使画面中有其他物体，只要用户没提，坚决忽略。
 
+# 标签名称规则
+- label字段必须体现用户的标签名称
+- 如果标签是识别类（如"鸟类识别"、"物种识别"、"车牌识别"），label格式为"标签名(具体识别结果)"，例如"鸟类识别(东方白鹳)"、"车牌识别(京A12345)"
+- 如果标签是普通检测类（如"人员"、"车辆"），label直接使用标签名
+
 # 坐标输出原则
 - bbox使用归一化坐标[0~1]，格式为 [x_min, y_min, x_max, y_max]
 - 坐标值均为0到1之间的小数，表示相对图像的比例位置
@@ -307,9 +312,14 @@ export async function POST(request: NextRequest) {
   "scene_description": "场景简短描述",
   "objects": [
     {
-      "label": "目标名称（必须使用用户指定的标签名）",
+      "label": "鸟类识别(东方白鹳)",
       "confidence": 0.95,
       "bbox": [0.1, 0.2, 0.5, 0.8]
+    },
+    {
+      "label": "人员",
+      "confidence": 0.88,
+      "bbox": [0.6, 0.3, 0.9, 0.9]
     }
   ],
   "alerts": ["告警信息（如有异常）"],
@@ -318,7 +328,7 @@ export async function POST(request: NextRequest) {
 }
 
 重要：
-- label必须直接使用用户指定的标签名
+- label必须直接使用用户指定的标签名，识别类标签后面用括号标注具体识别结果
 - 如果没有检测到指定目标，objects为空数组
 - is_keyframe: 如果检测到目标物体或出现异常，设为true`;
 

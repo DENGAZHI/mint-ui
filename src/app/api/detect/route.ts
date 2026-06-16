@@ -186,20 +186,26 @@ export async function POST(request: NextRequest) {
 
     const objectsFormat = (outputMode === 'detect')
       ? `    {
-      "label": "标签名称（与检测指令中的名称一致）",
+      "label": "鸟类识别(东方白鹳)",
       "confidence": 0.95,
       "bbox": [0.05, 0.1, 0.35, 0.55],
+      "attributes": "目标属性描述"
+    },
+    {
+      "label": "人员",
+      "confidence": 0.88,
+      "bbox": [0.6, 0.3, 0.9, 0.9],
       "attributes": "目标属性描述"
     }`
       : (outputMode === 'segment')
         ? `    {
-      "label": "标签名称（与检测指令中的名称一致）",
+      "label": "鸟类识别(东方白鹳)",
       "confidence": 0.95,
       "segmentation_desc": "目标区域位置和轮廓描述",
       "attributes": "目标属性描述"
     }`
         : `    {
-      "label": "标签名称（与检测指令中的名称一致）",
+      "label": "鸟类识别(东方白鹳)",
       "confidence": 0.95,
       "bbox": [0.05, 0.1, 0.35, 0.55],
       "segmentation_desc": "目标区域位置和轮廓描述",
@@ -211,7 +217,10 @@ export async function POST(request: NextRequest) {
 ## 通用检测规则
 1. 用户会通过标签指定要检测的类别，你必须只针对这些指定类别进行检测
 2. 即使图片中有其他物体，只要用户没提到，坚决忽略
-3. label 字段必须使用用户指定的标签名称，这是最终要显示在标注框上的文字
+3. label 字段规则：
+   - 对于普通目标类标签（如"人员"、"车辆"、"火焰"），直接使用标签名称作为 label
+   - 对于识别类标签（如"鸟类识别"、"物种识别"），label 必须填写识别出的具体名称，格式为"标签名(具体名称)"，例如："鸟类识别(东方白鹳)"、"物种识别(银杏)"
+   - 如果同一种类识别出多个不同个体，每个个体单独一条记录，各自标注具体名称
 
 ## 可识别标签及说明
 ${labelDetails}
@@ -219,7 +228,7 @@ ${labelDetails}
 ${modeInstructions[outputMode]}
 
 ## 输出要求
-1. 严格按照上述标签体系进行识别，只输出标签体系中存在的标签名称
+1. 只输出用户指定标签体系中的类别，但识别类标签的 label 字段必须包含具体识别结果
 2. 每个目标需提供：标签名称(label)、置信度(confidence, 0~1)、属性描述(attributes)
 3. 如果没有匹配到任何标签，objects 返回空数组
 4. 如有异常或需告警的目标，放入 alerts 数组
