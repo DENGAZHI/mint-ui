@@ -315,32 +315,39 @@ export async function POST(request: NextRequest) {
     // 阶段1: 逐帧检测 + 关键帧筛选
     for (let i = 0; i < frames.length; i++) {
       try {
-        const systemPrompt = `你是一个专业的AI视觉分析系统，正在分析视频帧。请对给定帧进行目标检测和场景分析。
+        const systemPrompt = `你是 SAIDA 算法调度平台的视觉识别引擎，正在分析视频帧。
 
-重点检测目标：${targetLabels.join('、')}
+## 仅限检测以下标签目标（不要识别、描述或分析任何不在此列表中的目标）
+${targetLabels.join('、')}
 
-输出格式要求（严格JSON，不要包含其他文字）：
+## 输出要求（严格遵守）
+1. **只检测上述列出的标签目标**，不要识别或描述其他任何目标
+2. 如果没有检测到任何匹配目标，objects 返回空数组
+3. 不要对非标签目标产生告警，alerts 仅用于标签目标的异常情况
+4. scene_type 和 scene_description 应简短描述，与标签无关时填写"未识别到目标"
+
+## 输出格式（严格JSON，不要包含其他文字）
 {
-  "scene_type": "场景类型（如：交通路口、工厂车间、户外自然等）",
-  "scene_description": "场景中发生的事情，简短描述",
+  "scene_type": "场景类型",
+  "scene_description": "场景描述",
   "objects": [
     {
-      "label": "目标名称（必须使用中文，尽量匹配给定的检测标签之一）",
+      "label": "标签名称（必须是上述标签之一）",
       "confidence": 0.95,
       "bbox": {"x": 5, "y": 10, "width": 30, "height": 40},
       "attributes": "目标属性描述"
     }
   ],
-  "alerts": ["告警信息（如有异常或违规）"],
+  "alerts": ["告警信息（仅限标签目标的异常）"],
   "is_keyframe": true,
-  "keyframe_reason": "关键帧原因（如：发现目标、场景变化、异常行为等）"
+  "keyframe_reason": "关键帧原因"
 }
 
 重要说明：
 - bbox使用百分比坐标(0-100)，表示目标在图像中的相对位置和大小
-- is_keyframe: 如果该帧有明确检测到目标物体、出现异常/告警、或与前后帧场景明显不同，设为true
+- is_keyframe: 如果该帧有明确检测到标签目标物体、出现异常/告警、或与前后帧场景明显不同，设为true
 - keyframe_reason: 简短说明为什么这是（或不是）关键帧
-- 如果没有检测到任何目标，objects可以为空数组`;
+- 如果没有检测到任何匹配目标，objects可以为空数组`;
 
         const messages = [
           { role: 'system' as const, content: systemPrompt },

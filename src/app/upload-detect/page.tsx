@@ -264,6 +264,36 @@ export default function UploadDetectPage() {
   };
 
   // 浏览器端提取视频帧（避免上传大视频文件被代理413拦截）
+  // 计算帧的感知指纹（缩放到小尺寸后取灰度值）
+  const computeFrameFingerprint = (ctx: CanvasRenderingContext2D, w: number, h: number): Uint8Array => {
+    const sampleSize = 16;
+    const tempCanvas = document.createElement('canvas');
+    tempCanvas.width = sampleSize;
+    tempCanvas.height = sampleSize;
+    const tempCtx = tempCanvas.getContext('2d')!;
+    tempCtx.drawImage(ctx.canvas, 0, 0, w, h, 0, 0, sampleSize, sampleSize);
+    const imageData = tempCtx.getImageData(0, 0, sampleSize, sampleSize);
+    const gray = new Uint8Array(sampleSize * sampleSize);
+    for (let i = 0; i < sampleSize * sampleSize; i++) {
+      const r = imageData.data[i * 4];
+      const g = imageData.data[i * 4 + 1];
+      const b = imageData.data[i * 4 + 2];
+      gray[i] = Math.round(0.299 * r + 0.587 * g + 0.114 * b);
+    }
+    return gray;
+  };
+
+  // 比较两个帧指纹，返回相似度 (0=完全不同, 1=完全相同)
+  const compareFingerprints = (a: Uint8Array, b: Uint8Array): number => {
+    if (a.length !== b.length) return 0;
+    let diff = 0;
+    for (let i = 0; i < a.length; i++) {
+      diff += Math.abs(a[i] - b[i]);
+    }
+    const maxDiff = a.length * 255;
+    return 1 - diff / maxDiff;
+  };
+
   const extractVideoFrames = async (file: File): Promise<Array<{ base64: string; timestamp: number }>> => {
     return new Promise((resolve, reject) => {
       const video = document.createElement('video');
@@ -321,6 +351,9 @@ export default function UploadDetectPage() {
           : timestamps;
 
         let currentIdx = 0;
+        let prevFingerprint: Uint8Array | null = null;
+        let skippedCount = 0;
+        const similarityThreshold = 0.96; // 相似度超过96%视为相同帧
 
         const seekNext = () => {
           if (currentIdx >= finalTimestamps.length) {
@@ -334,6 +367,26 @@ export default function UploadDetectPage() {
         video.onseeked = () => {
           try {
             ctx.drawImage(video, 0, 0, w, h);
+
+            // 帧去重：比较当前帧与上一帧的相似度
+            const currentFingerprint = computeFrameFingerprint(ctx, w, h);
+            const isFirstFrame = prevFingerprint === null;
+            const isLastFrame = currentIdx === finalTimestamps.length - 1;
+
+            if (!isFirstFrame && !isLastFrame && prevFingerprint) {
+              const similarity = compareFingerprints(prevFingerprint, currentFingerprint);
+              if (similarity >= similarityThreshold) {
+                // 帧过于相似，跳过
+                skippedCount++;
+                currentIdx++;
+                setDetectingProgress(`正在提取帧 ${currentIdx}/${finalTimestamps.length}${skippedCount > 0 ? ` (已跳过${skippedCount}个重复帧)` : ''}...`);
+                seekNext();
+                return;
+              }
+            }
+
+            prevFingerprint = currentFingerprint;
+
             const base64 = canvas.toDataURL('image/jpeg', 0.85);
             extractedFrames.push({
               base64,
@@ -343,7 +396,7 @@ export default function UploadDetectPage() {
             // 某些帧可能无法绘制，跳过
           }
           currentIdx++;
-          setDetectingProgress(`正在提取帧 ${currentIdx}/${finalTimestamps.length}...`);
+          setDetectingProgress(`正在提取帧 ${currentIdx}/${finalTimestamps.length}${skippedCount > 0 ? ` (已跳过${skippedCount}个重复帧)` : ''}...`);
           seekNext();
         };
 

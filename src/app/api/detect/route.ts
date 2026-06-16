@@ -204,27 +204,27 @@ export async function POST(request: NextRequest) {
 
     const systemPrompt = `你是 SAIDA 算法调度平台的视觉识别引擎。你需要根据以下标签体系识别图片中的目标。
 
-## 可识别标签
+## 可识别标签（仅限这些标签，不要识别其他任何目标）
 ${labelList}
 
 ${modeInstructions[outputMode]}
 
-## 输出要求
-1. 严格按照上述标签体系进行识别，只输出标签体系中存在的标签名称
-2. 每个目标需提供：标签名称(label)、置信度(confidence, 0~1)、属性描述(attributes)
-3. 如果没有匹配到任何标签，objects 返回空数组
-4. 如有异常或需告警的目标，放入 alerts 数组
+## 输出要求（严格遵守）
+1. **只识别上述标签体系中列出的目标**，不要识别、描述或分析任何不在标签体系中的目标或场景
+2. 如果图片中没有匹配到任何可识别标签的目标，objects 返回空数组，scene_type 填写"未识别到目标"，scene_description 填写"未检测到指定标签目标"
+3. 不要对非标签目标产生告警，alerts 仅用于标签体系内目标的异常情况
+4. scene_type 和 scene_description 应围绕标签体系相关场景描述，如果与标签无关则简短填写
+5. 每个目标需提供：标签名称(label)、置信度(confidence, 0~1)、属性描述(attributes)
 ${bboxInstruction}${segDescInstruction}
 
 ## 输出格式（严格 JSON，不要输出其他内容）
 {
-  "scene_type": "场景类型（中文）",
-  "scene_description": "场景描述（中文，一句话）",
-  "environment_description": "环境描述（中文，描述拍摄环境：室内/室外、天气、光照、视角等）",
+  "scene_type": "场景类型",
+  "scene_description": "场景描述",
   "objects": [
 ${objectsFormat}
   ],
-  "alerts": ["告警信息（如有）"]
+  "alerts": ["告警信息（仅限标签体系内目标的异常）"]
 }`;
 
     // 4. 生成任务 ID
@@ -361,7 +361,13 @@ ${objectsFormat}
             imgH = (imgBuffer[20] << 24) | (imgBuffer[21] << 16) | (imgBuffer[22] << 8) | imgBuffer[23];
           }
 
-          const objectsWithColors = (parsed.objects || []).map((obj) => {
+          const objectsWithColors = (parsed.objects || [])
+            .filter((obj) => {
+              // 只保留标签体系内的目标
+              const label = obj.label || '';
+              return targetLabelNames.includes(label);
+            })
+            .map((obj) => {
             let normalizedBbox: { x: number; y: number; width: number; height: number } = { x: 0, y: 0, width: 0, height: 0 };
 
             if (obj.bbox && imgW > 0 && imgH > 0) {
