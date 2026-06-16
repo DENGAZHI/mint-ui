@@ -112,6 +112,7 @@ export const results = pgTable(
     id: varchar("id", { length: 36 }).primaryKey().default(sql`gen_random_uuid()`),
     task_id: varchar("task_id", { length: 36 }).notNull().references(() => tasks.id, { onDelete: "cascade" }),
     frame_index: integer("frame_index"),
+    result_type: varchar("result_type", { length: 20 }).default("image"),
     timestamp: timestamp("timestamp", { withTimezone: true }),
     algorithm_name: varchar("algorithm_name", { length: 100 }),
     detection_result: jsonb("detection_result"), // 检测结果数据

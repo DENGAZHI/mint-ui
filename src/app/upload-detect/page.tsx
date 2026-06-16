@@ -56,7 +56,6 @@ export default function UploadDetectPage() {
   const [results, setResults] = useState<ImageResult[]>([]);
   const [selectedResultIdx, setSelectedResultIdx] = useState(0);
   const [mounted, setMounted] = useState(false);
-  const annotatedCanvasRef = useRef<HTMLCanvasElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [taskId, setTaskId] = useState<string | null>(null);
 
@@ -192,85 +191,39 @@ export default function UploadDetectPage() {
     }
   };
 
-  // Draw canvas annotations with Chinese labels
-  useEffect(() => {
-    if (!mounted || results.length === 0) return;
-    const current = results[selectedResultIdx];
-    if (!current?.original_image) return;
-
-    const canvas = annotatedCanvasRef.current;
-    if (!canvas) return;
-
-    const img = new Image();
-    img.onload = () => {
-      canvas.width = img.width;
-      canvas.height = img.height;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return;
-
-      // Draw original image first
-      ctx.drawImage(img, 0, 0);
-
-      // If no objects, just show original
-      if (!current.objects?.length) return;
-
-      // Draw each detection box with Chinese label
-      (current.objects as DetectionObject[]).forEach((obj: DetectionObject) => {
-        if (!obj.bbox) return;
-        const { x, y, width: w, height: h } = obj.bbox;
-        // bbox values are percentages (0-100), convert to pixel coords
-        const px = (x / 100) * img.width;
-        const py = (y / 100) * img.height;
-        const pw = (w / 100) * img.width;
-        const ph = (h / 100) * img.height;
-
-        const color = getLabelColor(obj.label || obj.category || "");
-
-        // Draw bounding box with glow effect
-        ctx.shadowColor = color;
-        ctx.shadowBlur = 8;
-        ctx.strokeStyle = color;
-        ctx.lineWidth = 3;
-        ctx.strokeRect(px, py, pw, ph);
-        ctx.shadowBlur = 0;
-
-        // Draw semi-transparent fill
-        ctx.fillStyle = color + "15";
-        ctx.fillRect(px, py, pw, ph);
-
-        // Draw label background with rounded corners
-        const labelText = `${obj.label} ${(obj.confidence * 100).toFixed(0)}%`;
-        const fontSize = Math.max(16, Math.min(img.width, img.height) * 0.025);
-        ctx.font = `bold ${fontSize}px "Inter", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif`;
-        const tw = ctx.measureText(labelText).width;
-        const labelH = fontSize + 10;
-        const labelW = tw + 16;
-        const labelY = py - labelH > 0 ? py - labelH : py;
-
-        // Rounded rect background
-        const radius = 4;
-        ctx.beginPath();
-        ctx.moveTo(px + radius, labelY);
-        ctx.lineTo(px + labelW - radius, labelY);
-        ctx.quadraticCurveTo(px + labelW, labelY, px + labelW, labelY + radius);
-        ctx.lineTo(px + labelW, labelY + labelH - radius);
-        ctx.quadraticCurveTo(px + labelW, labelY + labelH, px + labelW - radius, labelY + labelH);
-        ctx.lineTo(px + radius, labelY + labelH);
-        ctx.quadraticCurveTo(px, labelY + labelH, px, labelY + labelH - radius);
-        ctx.lineTo(px, labelY + radius);
-        ctx.quadraticCurveTo(px, labelY, px + radius, labelY);
-        ctx.closePath();
-        ctx.fillStyle = color;
-        ctx.fill();
-
-        // Draw label text
-        ctx.fillStyle = "#FFFFFF";
-        ctx.font = `bold ${fontSize}px "Inter", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif`;
-        ctx.fillText(labelText, px + 8, labelY + fontSize + 2);
-      });
-    };
-    img.src = current.original_image;
-  }, [results, selectedResultIdx, mounted, labels]);
+  // Render annotation overlay component for a given result
+  const renderAnnotationOverlay = (result: ImageResult) => {
+    if (!result.objects?.length) return null;
+    return (
+      <div className="absolute inset-0 pointer-events-none">
+        {result.objects.map((obj: DetectionObject, i: number) => {
+          if (!obj.bbox) return null;
+          const { x, y, width: w, height: h } = obj.bbox;
+          const color = obj.color || getLabelColor(obj.label || obj.category || "");
+          return (
+            <div key={i} className="absolute" style={{ left: `${x}%`, top: `${y}%`, width: `${w}%`, height: `${h}%` }}>
+              {/* Bounding box */}
+              <div
+                className="absolute inset-0 rounded-sm"
+                style={{
+                  border: `2px solid ${color}`,
+                  boxShadow: `0 0 8px ${color}40`,
+                  backgroundColor: `${color}15`,
+                }}
+              />
+              {/* Label */}
+              <div
+                className="absolute -top-6 left-0 px-1.5 py-0.5 rounded text-white text-xs font-bold whitespace-nowrap"
+                style={{ backgroundColor: color, fontSize: '11px', lineHeight: '16px' }}
+              >
+                {obj.label} {(obj.confidence * 100).toFixed(0)}%
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    );
+  };
 
   if (!mounted) return null;
 
@@ -419,7 +372,10 @@ export default function UploadDetectPage() {
                               {currentResult.error}
                             </div>
                           ) : currentResult.original_image ? (
-                            <canvas ref={annotatedCanvasRef} className="w-full h-auto" />
+                            <div className="relative">
+                              <img src={currentResult.original_image} alt="检测结果" className="w-full h-auto" />
+                              {renderAnnotationOverlay(currentResult)}
+                            </div>
                           ) : (
                             <div className="flex items-center justify-center h-48 text-[var(--muted-foreground)] text-sm">
                               无检测图

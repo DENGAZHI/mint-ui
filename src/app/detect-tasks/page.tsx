@@ -63,7 +63,6 @@ export default function DetectTasksPage() {
   const [taskResults, setTaskResults] = useState<TaskResult[]>([]);
   const [detailLoading, setDetailLoading] = useState(false);
   const [currentResultIdx, setCurrentResultIdx] = useState(0);
-  const annotatedCanvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => { setMounted(true); }, []);
 
@@ -109,74 +108,37 @@ export default function DetectTasksPage() {
     }
   };
 
-  // Draw annotated canvas for task detail
-  useEffect(() => {
-    if (!selectedTask || taskResults.length === 0) return;
-    const current = taskResults[currentResultIdx];
-    if (!current?.original_image || !current.objects?.length) return;
-
-    const canvas = annotatedCanvasRef.current;
-    if (!canvas) return;
-
-    const img = new Image();
-    img.onload = () => {
-      canvas.width = img.width;
-      canvas.height = img.height;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return;
-
-      ctx.drawImage(img, 0, 0);
-
-      current.objects.forEach((obj: DetectionObject) => {
-        if (!obj.bbox) return;
-        const { x, y, width: w, height: h } = obj.bbox;
-        const px = (x / 100) * img.width;
-        const py = (y / 100) * img.height;
-        const pw = (w / 100) * img.width;
-        const ph = (h / 100) * img.height;
-
-        const color = obj.color || "#7C5CFF";
-
-        ctx.shadowColor = color;
-        ctx.shadowBlur = 8;
-        ctx.strokeStyle = color;
-        ctx.lineWidth = 3;
-        ctx.strokeRect(px, py, pw, ph);
-        ctx.shadowBlur = 0;
-
-        ctx.fillStyle = color + "15";
-        ctx.fillRect(px, py, pw, ph);
-
-        const labelText = `${obj.label} ${(obj.confidence * 100).toFixed(0)}%`;
-        const fontSize = Math.max(16, Math.min(img.width, img.height) * 0.025);
-        ctx.font = `bold ${fontSize}px "Inter", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif`;
-        const tw = ctx.measureText(labelText).width;
-        const labelH = fontSize + 10;
-        const labelW = tw + 16;
-        const labelY = py - labelH > 0 ? py - labelH : py;
-
-        const radius = 4;
-        ctx.beginPath();
-        ctx.moveTo(px + radius, labelY);
-        ctx.lineTo(px + labelW - radius, labelY);
-        ctx.quadraticCurveTo(px + labelW, labelY, px + labelW, labelY + radius);
-        ctx.lineTo(px + labelW, labelY + labelH - radius);
-        ctx.quadraticCurveTo(px + labelW, labelY + labelH, px + labelW - radius, labelY + labelH);
-        ctx.lineTo(px + radius, labelY + labelH);
-        ctx.quadraticCurveTo(px, labelY + labelH, px, labelY + labelH - radius);
-        ctx.lineTo(px, labelY + radius);
-        ctx.quadraticCurveTo(px, labelY, px + radius, labelY);
-        ctx.closePath();
-        ctx.fillStyle = color;
-        ctx.fill();
-
-        ctx.fillStyle = "#FFFFFF";
-        ctx.font = `bold ${fontSize}px "Inter", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif`;
-        ctx.fillText(labelText, px + 8, labelY + fontSize + 2);
-      });
-    };
-    img.src = current.original_image;
-  }, [selectedTask, taskResults, currentResultIdx]);
+  // Render annotation overlay for a given result
+  const renderAnnotationOverlay = (result: TaskResult) => {
+    if (!result.objects?.length) return null;
+    return (
+      <div className="absolute inset-0 pointer-events-none">
+        {result.objects.map((obj: DetectionObject, i: number) => {
+          if (!obj.bbox) return null;
+          const { x, y, width: w, height: h } = obj.bbox;
+          const color = obj.color || "#7C5CFF";
+          return (
+            <div key={i} className="absolute" style={{ left: `${x}%`, top: `${y}%`, width: `${w}%`, height: `${h}%` }}>
+              <div
+                className="absolute inset-0 rounded-sm"
+                style={{
+                  border: `2px solid ${color}`,
+                  boxShadow: `0 0 8px ${color}40`,
+                  backgroundColor: `${color}15`,
+                }}
+              />
+              <div
+                className="absolute -top-6 left-0 px-1.5 py-0.5 rounded text-white text-xs font-bold whitespace-nowrap"
+                style={{ backgroundColor: color, fontSize: '11px', lineHeight: '16px' }}
+              >
+                {obj.label} {(obj.confidence * 100).toFixed(0)}%
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    );
+  };
 
   // Delete task
   const deleteTask = async (taskId: string) => {
@@ -310,7 +272,7 @@ export default function DetectTasksPage() {
                       </span>
                     </td>
                     <td className="py-3 px-4 text-[var(--muted-foreground)] text-xs max-w-[200px] truncate">
-                      {task.dag_config?.label_names?.join("、") || "-"}
+                      {task.dag_config?.label_names?.slice(0, 5).join("、") || "-"}{task.dag_config?.label_names && task.dag_config.label_names.length > 5 ? "..." : ""}
                     </td>
                     <td className="py-3 px-4">
                       <span className="text-xs font-medium text-[var(--primary)]">{task.result_count}</span>
@@ -464,7 +426,10 @@ export default function DetectTasksPage() {
                         </div>
                         <div className="bg-[var(--muted)]/20">
                           {currentDetailResult.original_image && currentDetailResult.objects.length > 0 ? (
-                            <canvas ref={annotatedCanvasRef} className="w-full h-auto" />
+                            <div className="relative">
+                              <img src={currentDetailResult.original_image} alt="检测结果" className="w-full h-auto" />
+                              {renderAnnotationOverlay(currentDetailResult)}
+                            </div>
                           ) : currentDetailResult.original_image ? (
                             <img src={currentDetailResult.original_image} alt="检测结果" className="w-full h-auto opacity-50" />
                           ) : (

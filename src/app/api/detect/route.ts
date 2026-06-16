@@ -201,10 +201,68 @@ ${labelSystem}
         }
 
         if (parsed) {
-          const objectsWithColors = (parsed.objects || []).map((obj) => ({
-            ...obj,
-            color: labelColorMap[obj.label] || '#7C5CFF',
-          }));
+          // Convert bbox from pixel coordinates to percentage (0-100)
+          const imgBuffer = Buffer.from(base64, 'base64');
+          let imgW = 0, imgH = 0;
+          // Extract JPEG dimensions
+          if (imgBuffer[0] === 0xFF && imgBuffer[1] === 0xD8) {
+            let offset = 2;
+            while (offset < imgBuffer.length) {
+              if (imgBuffer[offset] !== 0xFF) break;
+              const marker = imgBuffer[offset + 1];
+              if (marker === 0xC0 || marker === 0xC2) {
+                imgH = (imgBuffer[offset + 5] << 8) | imgBuffer[offset + 6];
+                imgW = (imgBuffer[offset + 7] << 8) | imgBuffer[offset + 8];
+                break;
+              }
+              const segLen = (imgBuffer[offset + 2] << 8) | imgBuffer[offset + 3];
+              offset += 2 + segLen;
+            }
+          }
+          // Extract PNG dimensions
+          if (imgBuffer[0] === 0x89 && imgBuffer[1] === 0x50) {
+            imgW = (imgBuffer[16] << 24) | (imgBuffer[17] << 16) | (imgBuffer[18] << 8) | imgBuffer[19];
+            imgH = (imgBuffer[20] << 24) | (imgBuffer[21] << 16) | (imgBuffer[22] << 8) | imgBuffer[23];
+          }
+
+          const objectsWithColors = (parsed.objects || []).map((obj: { label?: string; confidence?: number; bbox?: { x: number; y: number; width: number; height: number } | number[]; color?: string; category?: string; attributes?: string }): { label: string; confidence: number; bbox: { x: number; y: number; width: number; height: number }; color: string; category?: string; attributes?: string } => {
+            let normalizedBbox: { x: number; y: number; width: number; height: number } | undefined = undefined;
+            if (obj.bbox && imgW > 0 && imgH > 0) {
+              const b = obj.bbox;
+              // Handle both {x,y,width,height} and [x1,y1,x2,y2] formats
+              if (Array.isArray(b)) {
+                normalizedBbox = {
+                  x: (b[0] / imgW) * 100,
+                  y: (b[1] / imgH) * 100,
+                  width: ((b[2] - b[0]) / imgW) * 100,
+                  height: ((b[3] - b[1]) / imgH) * 100,
+                };
+              } else if (typeof b === 'object' && 'x' in b) {
+                // Check if values are pixel coordinates (value > 100 means pixels)
+                if (b.x > 100 || b.y > 100 || b.width > 100 || b.height > 100) {
+                  normalizedBbox = {
+                    x: (b.x / imgW) * 100,
+                    y: (b.y / imgH) * 100,
+                    width: (b.width / imgW) * 100,
+                    height: (b.height / imgH) * 100,
+                  };
+                } else {
+                  // Already in percentage format
+                  normalizedBbox = b;
+                }
+              }
+            } else if (obj.bbox && typeof obj.bbox === 'object' && 'x' in obj.bbox) {
+              normalizedBbox = obj.bbox;
+            }
+            return {
+              label: obj.label || '未知',
+              confidence: obj.confidence || 0,
+              bbox: normalizedBbox || { x: 0, y: 0, width: 0, height: 0 },
+              color: labelColorMap[obj.label || ''] || '#7C5CFF',
+              ...(obj.category ? { category: obj.category } : {}),
+              ...(obj.attributes ? { attributes: obj.attributes } : {}),
+            };
+          });
 
           results.push({
             index: i,
@@ -250,16 +308,14 @@ ${labelSystem}
       },
     });
 
-    // 7. 保存检测结果（含原图和标注图 base64）
+    // 7. 保存检测结果到数据库
     const completedResults = results.filter((r) => !r.error);
     for (const result of completedResults) {
-      // 生成标注图 base64（直接使用前端 canvas 绘制逻辑的等价方案：将 objects 信息存入 content）
-      await supabase.from('results').insert({
+      const { error: insertError } = await supabase.from('results').insert({
         task_id: taskId,
         result_type: 'image',
         frame_index: result.index,
         original_image: result.original_image,
-        annotated_image: null, // 标注图由前端根据 objects 绘制，无需后端渲染
         detection_result: {
           scene_type: result.scene_type,
           scene_description: result.scene_description,
@@ -267,6 +323,25 @@ ${labelSystem}
           alerts: result.alerts,
         },
       });
+      if (insertError) {
+        console.error(`[detect] 保存结果失败: ${insertError.message}`);
+        // 如果 original_image 太大导致失败，尝试不带图片保存
+        const { error: retryError } = await supabase.from('results').insert({
+          task_id: taskId,
+          result_type: 'image',
+          frame_index: result.index,
+          original_image: null,
+          detection_result: {
+            scene_type: result.scene_type,
+            scene_description: result.scene_description,
+            objects: result.objects,
+            alerts: result.alerts,
+          },
+        });
+        if (retryError) {
+          console.error(`[detect] 重试保存结果也失败: ${retryError.message}`);
+        }
+      }
     }
 
     return NextResponse.json({
