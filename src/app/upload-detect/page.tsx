@@ -263,6 +263,105 @@ export default function UploadDetectPage() {
     }
   };
 
+  // 浏览器端提取视频帧（避免上传大视频文件被代理413拦截）
+  const extractVideoFrames = async (file: File): Promise<Array<{ base64: string; timestamp: number }>> => {
+    return new Promise((resolve, reject) => {
+      const video = document.createElement('video');
+      video.preload = 'auto';
+      video.muted = true;
+      video.playsInline = true;
+
+      const url = URL.createObjectURL(file);
+      video.src = url;
+
+      const extractedFrames: Array<{ base64: string; timestamp: number }> = [];
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+
+      if (!ctx) {
+        URL.revokeObjectURL(url);
+        reject(new Error('无法创建 Canvas 上下文'));
+        return;
+      }
+
+      video.onloadedmetadata = () => {
+        const duration = video.duration;
+        if (!duration || !isFinite(duration)) {
+          URL.revokeObjectURL(url);
+          reject(new Error('无法获取视频时长'));
+          return;
+        }
+
+        // 设置 canvas 尺寸（限制最大分辨率以减小帧图片体积）
+        const maxDim = 1280;
+        let w = video.videoWidth;
+        let h = video.videoHeight;
+        if (w > maxDim || h > maxDim) {
+          const scale = maxDim / Math.max(w, h);
+          w = Math.round(w * scale);
+          h = Math.round(h * scale);
+        }
+        canvas.width = w;
+        canvas.height = h;
+
+        const interval = frameInterval;
+        const timestamps: number[] = [];
+        for (let t = 0; t < duration; t += interval) {
+          timestamps.push(Math.round(t * 10) / 10);
+        }
+        // 确保最后帧
+        if (timestamps.length === 0 || timestamps[timestamps.length - 1] < duration - 0.5) {
+          timestamps.push(Math.round((duration - 0.1) * 10) / 10);
+        }
+
+        // 限制最大帧数
+        const maxFrames = 30;
+        const finalTimestamps = timestamps.length > maxFrames
+          ? timestamps.filter((_, i) => i % Math.ceil(timestamps.length / maxFrames) === 0 || i === timestamps.length - 1)
+          : timestamps;
+
+        let currentIdx = 0;
+
+        const seekNext = () => {
+          if (currentIdx >= finalTimestamps.length) {
+            URL.revokeObjectURL(url);
+            resolve(extractedFrames);
+            return;
+          }
+          video.currentTime = finalTimestamps[currentIdx];
+        };
+
+        video.onseeked = () => {
+          try {
+            ctx.drawImage(video, 0, 0, w, h);
+            const base64 = canvas.toDataURL('image/jpeg', 0.85);
+            extractedFrames.push({
+              base64,
+              timestamp: finalTimestamps[currentIdx],
+            });
+          } catch {
+            // 某些帧可能无法绘制，跳过
+          }
+          currentIdx++;
+          setDetectingProgress(`正在提取帧 ${currentIdx}/${finalTimestamps.length}...`);
+          seekNext();
+        };
+
+        video.onerror = () => {
+          URL.revokeObjectURL(url);
+          reject(new Error('视频加载失败'));
+        };
+
+        seekNext();
+      };
+
+      video.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error('视频加载失败，请检查视频格式'));
+      };
+    });
+  };
+
   const handleVideoDetect = async () => {
     if (!videoFile && !streamUrl) return;
     setDetecting(true);
@@ -272,111 +371,150 @@ export default function UploadDetectPage() {
     setLastTokenUsage(null);
 
     try {
-      let videoFilePath = '';
-
-      // 第一步：如果有视频文件，先上传到服务器
       if (videoFile) {
-        setDetectingProgress('正在上传视频...');
-        const uploadForm = new FormData();
-        uploadForm.append('video', videoFile);
-        const uploadRes = await fetch('/api/upload-video', {
-          method: 'POST',
-          body: uploadForm,
-        });
-        let uploadJson: { success?: boolean; error?: string; data?: { file_path?: string } } = {};
-        try {
-          uploadJson = await uploadRes.json();
-        } catch {
-          setResults([{ index: 0, original_image: '', error: `视频上传失败: 服务器返回非预期响应 (HTTP ${uploadRes.status})，可能是文件过大被代理拦截` }]);
+        // 浏览器端提取帧 → 只发送帧图片给后端 → 绕过413
+        setDetectingProgress('正在提取视频帧...');
+        const extractedFrames = await extractVideoFrames(videoFile);
+
+        if (extractedFrames.length === 0) {
+          setResults([{ index: 0, original_image: '', error: '未能从视频中提取任何帧，请检查视频文件' }]);
           return;
         }
-        if (!uploadRes.ok || !uploadJson.success) {
-          setResults([{ index: 0, original_image: '', error: `视频上传失败: ${uploadJson.error || '服务器错误 (' + uploadRes.status + ')'}` }]);
-          return;
-        }
-        videoFilePath = uploadJson.data?.file_path || '';
-        if (!videoFilePath) {
-          setResults([{ index: 0, original_image: '', error: '视频上传成功但未获取到文件路径' }]);
-          return;
-        }
-        setDetectingProgress('视频上传完成，正在提取关键帧并分析...');
-      }
 
-      // 第二步：触发视频检测（用 JSON 格式发送，更可靠）
-      const payload: Record<string, string | number | string[]> = {
-        output_mode: outputMode,
-        frame_interval: frameInterval,
-        max_frames: 20,
-      };
-      if (videoFilePath) {
-        payload.video_file_path = videoFilePath;
-      } else {
-        payload.stream_url = streamUrl;
-        payload.stream_type = streamType;
-      }
-      if (selectedModelId) payload.model_id = selectedModelId;
-      payload.label_names = selectedLabels.length > 0 ? selectedLabels : labels.map((l) => l.name);
+        setDetectingProgress(`已提取 ${extractedFrames.length} 帧，正在逐帧识别...`);
 
-      // 使用 AbortController 设置较长超时（5分钟），视频处理可能耗时
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 300000);
-      const response = await fetch('/api/detect-video', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-        signal: controller.signal,
-      });
-      clearTimeout(timeoutId);
-      setDetectingProgress('');
-      let json: { success?: boolean; error?: string; data?: Record<string, unknown> } = {};
-      try {
-        json = await response.json();
-      } catch {
-        setResults([{ index: 0, original_image: '', error: `检测失败: 服务器返回非预期响应 (HTTP ${response.status})` }]);
-        return;
-      }
-
-      if (!response.ok) {
-        setResults([{ index: 0, original_image: '', error: json.error || `请求失败 (${response.status})` }]);
-        return;
-      }
-
-      if (json.success && json.data) {
-        const data = json.data as {
-          frames?: VideoFrameResult[];
-          report?: VideoReport;
-          token_usage?: { input_tokens: number; output_tokens: number; total_tokens: number; input_cost?: number; output_cost?: number; total_cost?: number; };
-          model?: { name: string; };
+        const payload = {
+          frames: extractedFrames,
+          label_names: selectedLabels.length > 0 ? selectedLabels : labels.map((l) => l.name),
+          model_id: selectedModelId || undefined,
+          output_mode: outputMode,
+          threshold,
         };
-        if (data.frames) {
-          setVideoFrames(data.frames);
-          setCurrentFrameIdx(0);
+
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 300000);
+        const response = await fetch('/api/detect-frames', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+          signal: controller.signal,
+        });
+        clearTimeout(timeoutId);
+
+        let json: { success?: boolean; error?: string; data?: Record<string, unknown> } = {};
+        try {
+          json = await response.json();
+        } catch {
+          setResults([{ index: 0, original_image: '', error: `检测失败: 服务器返回非预期响应 (HTTP ${response.status})` }]);
+          return;
         }
-        if (data.report) {
-          setVideoReport(data.report);
-          setVideoTab('report');
+
+        if (!response.ok) {
+          setResults([{ index: 0, original_image: '', error: json.error || `请求失败 (${response.status})` }]);
+          return;
         }
-        if (data.token_usage) {
-          setLastTokenUsage({
-            input_tokens: data.token_usage.input_tokens,
-            output_tokens: data.token_usage.output_tokens,
-            total_tokens: data.token_usage.total_tokens,
-            input_cost: data.token_usage.input_cost || 0,
-            output_cost: data.token_usage.output_cost || 0,
-            total_cost: data.token_usage.total_cost || 0,
-            model_name: data.model?.name || '未知',
-          });
+
+        if (json.success && json.data) {
+          const data = json.data as {
+            frames?: VideoFrameResult[];
+            report?: VideoReport;
+            token_usage?: { input_tokens: number; output_tokens: number; total_tokens: number; input_cost?: number; output_cost?: number; total_cost?: number; };
+            model?: { name: string; };
+          };
+          if (data.frames) {
+            setVideoFrames(data.frames);
+            setCurrentFrameIdx(0);
+          }
+          if (data.report) {
+            setVideoReport(data.report);
+            setVideoTab('report');
+          }
+          if (data.token_usage) {
+            setLastTokenUsage({
+              input_tokens: data.token_usage.input_tokens,
+              output_tokens: data.token_usage.output_tokens,
+              total_tokens: data.token_usage.total_tokens,
+              input_cost: data.token_usage.input_cost || 0,
+              output_cost: data.token_usage.output_cost || 0,
+              total_cost: data.token_usage.total_cost || 0,
+              model_name: data.model?.name || '未知',
+            });
+          }
+        } else {
+          setResults([{ index: 0, original_image: '', error: json.error || '视频帧检测失败' }]);
         }
-      } else {
-        setResults([{ index: 0, original_image: '', error: json.error || '视频检测失败' }]);
+      } else if (streamUrl) {
+        // 视频流地址走原有的 detect-video 接口
+        setDetectingProgress('正在连接视频流并分析...');
+
+        const payload: Record<string, string | number | string[]> = {
+          output_mode: outputMode,
+          frame_interval: frameInterval,
+          max_frames: 20,
+          stream_url: streamUrl,
+          stream_type: streamType,
+        };
+        if (selectedModelId) payload.model_id = selectedModelId;
+        payload.label_names = selectedLabels.length > 0 ? selectedLabels : labels.map((l) => l.name);
+
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 300000);
+        const response = await fetch('/api/detect-video', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+          signal: controller.signal,
+        });
+        clearTimeout(timeoutId);
+
+        let json: { success?: boolean; error?: string; data?: Record<string, unknown> } = {};
+        try {
+          json = await response.json();
+        } catch {
+          setResults([{ index: 0, original_image: '', error: `检测失败: 服务器返回非预期响应 (HTTP ${response.status})` }]);
+          return;
+        }
+
+        if (!response.ok) {
+          setResults([{ index: 0, original_image: '', error: json.error || `请求失败 (${response.status})` }]);
+          return;
+        }
+
+        if (json.success && json.data) {
+          const data = json.data as {
+            frames?: VideoFrameResult[];
+            report?: VideoReport;
+            token_usage?: { input_tokens: number; output_tokens: number; total_tokens: number; input_cost?: number; output_cost?: number; total_cost?: number; };
+            model?: { name: string; };
+          };
+          if (data.frames) {
+            setVideoFrames(data.frames);
+            setCurrentFrameIdx(0);
+          }
+          if (data.report) {
+            setVideoReport(data.report);
+            setVideoTab('report');
+          }
+          if (data.token_usage) {
+            setLastTokenUsage({
+              input_tokens: data.token_usage.input_tokens,
+              output_tokens: data.token_usage.output_tokens,
+              total_tokens: data.token_usage.total_tokens,
+              input_cost: data.token_usage.input_cost || 0,
+              output_cost: data.token_usage.output_cost || 0,
+              total_cost: data.token_usage.total_cost || 0,
+              model_name: data.model?.name || '未知',
+            });
+          }
+        } else {
+          setResults([{ index: 0, original_image: '', error: json.error || '视频流检测失败' }]);
+        }
       }
     } catch (err) {
       console.error('[upload-detect] 视频检测错误:', err);
       let msg = '视频检测失败，请重试';
       if (err instanceof DOMException && err.name === 'AbortError') {
         msg = '视频检测超时，请缩短视频或增大帧间隔后重试';
-      } else if (err instanceof TypeError && err.message.includes('Failed to fetch')) {
-        msg = '网络请求失败，可能是视频文件过大。请尝试：1) 缩短视频时长 2) 增大帧间隔 3) 使用视频流地址代替文件上传';
       } else if (err instanceof Error) {
         msg = `检测失败: ${err.message}`;
       }
@@ -529,7 +667,7 @@ export default function UploadDetectPage() {
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
                     </svg>
                     <span className="text-sm text-white/40">拖拽或点击上传视频</span>
-                    <span className="text-xs text-white/20 mt-1">MP4 / AVI / MOV / MKV · 最长 5 分钟</span>
+                    <span className="text-xs text-white/20 mt-1">MP4 / AVI / MOV / MKV · 帧在本地提取，不受文件大小限制</span>
                     {videoFile && <span className="text-xs text-[#69E7FF] mt-2">{videoFile.name}</span>}
                     <input type="file" accept="video/*" className="hidden" onChange={handleVideoChange} />
                   </label>

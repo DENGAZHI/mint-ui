@@ -67,6 +67,7 @@ SAIDA算法调度平台 - 集成AI视觉分析，提供从数据采集、标注�
 | `/api/algorithms` | GET/POST | 算法列表/创建 |
 | `/api/algorithms/[id]` | PUT/DELETE | 算法更新/删除 |
 | `/api/detect` | POST | 多模态LLM图片识别（支持model_id+token追踪） |
+| `/api/detect-frames` | POST | 浏览器端提取帧的批量检测（JSON body含base64帧数组，避免413） |
 | `/api/detect-video` | POST | 多模态LLM视频帧检测（支持video_file_path/流地址） |
 | `/api/upload-video` | POST | 视频文件上传（返回临时文件路径供detect-video使用） |
 | `/api/models` | GET/POST | 模型列表/创建 |
