@@ -24,6 +24,55 @@ interface ImageResult {
   error?: string;
 }
 
+interface VideoFrameResult {
+  index: number;
+  timestamp: number;
+  base64: string;
+  scene_type: string;
+  scene_description: string;
+  objects: DetectionObject[];
+  alerts: string[];
+  matched_labels: string[];
+  is_keyframe: boolean;
+  keyframe_reason: string;
+}
+
+interface VideoReport {
+  summary: {
+    total_frames: number;
+    keyframe_count: number;
+    total_objects: number;
+    total_alerts: number;
+    scene_types: string[];
+    matched_labels: string[];
+  };
+  label_analysis: Array<{
+    label: string;
+    total_count: number;
+    frame_indices: number[];
+    avg_confidence: number;
+    max_confidence: number;
+  }>;
+  keyframes: Array<{
+    index: number;
+    timestamp: number;
+    scene_type: string;
+    keyframe_reason: string;
+    matched_labels: string[];
+    object_count: number;
+    alerts: string[];
+  }>;
+  alerts_summary: string[];
+  timeline: Array<{
+    index: number;
+    timestamp: number;
+    scene_type: string;
+    is_keyframe: boolean;
+    object_count: number;
+    matched_labels: string[];
+  }>;
+}
+
 interface Label {
   id: string;
   name: string;
@@ -83,6 +132,10 @@ export default function UploadDetectPage() {
   const [models, setModels] = useState<ModelItem[]>([]);
   const [selectedModelId, setSelectedModelId] = useState<string>('');
   const [lastTokenUsage, setLastTokenUsage] = useState<{ input_tokens: number; output_tokens: number; total_tokens: number; input_cost: number; output_cost: number; total_cost: number; model_name: string } | null>(null);
+  const [videoFrames, setVideoFrames] = useState<VideoFrameResult[]>([]);
+  const [videoReport, setVideoReport] = useState<VideoReport | null>(null);
+  const [videoTab, setVideoTab] = useState<'report' | 'frames'>('report');
+  const [currentFrameIdx, setCurrentFrameIdx] = useState(0);
 
   useEffect(() => {
     loadLabels();
@@ -212,6 +265,8 @@ export default function UploadDetectPage() {
     if (!videoFile && !streamUrl) return;
     setDetecting(true);
     setResults([]);
+    setVideoFrames([]);
+    setVideoReport(null);
     setLastTokenUsage(null);
 
     try {
@@ -226,16 +281,20 @@ export default function UploadDetectPage() {
       formData.append('label_names', JSON.stringify(selectedLabels.length > 0 ? selectedLabels : labels.map((l) => l.name)));
       formData.append('output_mode', outputMode);
       formData.append('frame_interval', String(frameInterval));
-      formData.append('max_frames', '30');
+      formData.append('max_frames', '20');
 
       const response = await fetch('/api/detect-video', { method: 'POST', body: formData });
       const json = await response.json();
 
       if (json.success && json.data) {
         const data = json.data;
-        if (data.results) {
-          setResults(data.results);
-          setCurrentResultIdx(0);
+        if (data.frames) {
+          setVideoFrames(data.frames);
+          setCurrentFrameIdx(0);
+        }
+        if (data.report) {
+          setVideoReport(data.report);
+          setVideoTab('report');
         }
         if (data.token_usage) {
           setLastTokenUsage({
@@ -658,6 +717,310 @@ export default function UploadDetectPage() {
                   )}
                 </>
               ) : null}
+            </div>
+          )}
+
+          {/* Video report area */}
+          {inputMode === 'video' && videoReport && (
+            <div className="space-y-6">
+              {/* Tab switcher */}
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setVideoTab('report')}
+                  className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${videoTab === 'report' ? 'bg-[#7C5CFF] text-white' : 'bg-white/[0.06] text-white/40 hover:text-white/60'}`}
+                >
+                  分析报告
+                </button>
+                <button
+                  onClick={() => setVideoTab('frames')}
+                  className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${videoTab === 'frames' ? 'bg-[#7C5CFF] text-white' : 'bg-white/[0.06] text-white/40 hover:text-white/60'}`}
+                >
+                  关键帧 ({videoReport.summary.keyframe_count})
+                </button>
+              </div>
+
+              {videoTab === 'report' && (
+                <>
+                  {/* Summary cards */}
+                  <div className="grid grid-cols-5 gap-3">
+                    <div className="bg-white/[0.04] backdrop-blur-md border border-white/[0.08] rounded-xl p-4 text-center">
+                      <p className="text-2xl font-bold text-white">{videoReport.summary.total_frames}</p>
+                      <p className="text-xs text-white/40 mt-1">总帧数</p>
+                    </div>
+                    <div className="bg-white/[0.04] backdrop-blur-md border border-white/[0.08] rounded-xl p-4 text-center">
+                      <p className="text-2xl font-bold text-[#7C5CFF]">{videoReport.summary.keyframe_count}</p>
+                      <p className="text-xs text-white/40 mt-1">关键帧</p>
+                    </div>
+                    <div className="bg-white/[0.04] backdrop-blur-md border border-white/[0.08] rounded-xl p-4 text-center">
+                      <p className="text-2xl font-bold text-[#69E7FF]">{videoReport.summary.total_objects}</p>
+                      <p className="text-xs text-white/40 mt-1">检测目标</p>
+                    </div>
+                    <div className="bg-white/[0.04] backdrop-blur-md border border-white/[0.08] rounded-xl p-4 text-center">
+                      <p className="text-2xl font-bold text-[#FFB020]">{videoReport.summary.total_alerts}</p>
+                      <p className="text-xs text-white/40 mt-1">告警</p>
+                    </div>
+                    <div className="bg-white/[0.04] backdrop-blur-md border border-white/[0.08] rounded-xl p-4 text-center">
+                      <p className="text-2xl font-bold text-[#62FAD3]">{videoReport.summary.matched_labels.length}</p>
+                      <p className="text-xs text-white/40 mt-1">匹配标签</p>
+                    </div>
+                  </div>
+
+                  {/* Matched labels */}
+                  {videoReport.summary.matched_labels.length > 0 && (
+                    <div className="bg-white/[0.04] backdrop-blur-md border border-white/[0.08] rounded-2xl p-5">
+                      <h3 className="text-sm font-semibold text-white/70 mb-3">匹配标签</h3>
+                      <div className="flex flex-wrap gap-2">
+                        {videoReport.summary.matched_labels.map((label) => {
+                          const analysis = videoReport.label_analysis.find((a) => a.label === label);
+                          return (
+                            <span key={label} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#7C5CFF]/20 border border-[#7C5CFF]/30 text-sm text-[#7C5CFF]">
+                              {label}
+                              {analysis && <span className="text-white/40 text-xs">({analysis.total_count})</span>}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Label analysis */}
+                  {videoReport.label_analysis.length > 0 && (
+                    <div className="bg-white/[0.04] backdrop-blur-md border border-white/[0.08] rounded-2xl p-5">
+                      <h3 className="text-sm font-semibold text-white/70 mb-3">标签统计</h3>
+                      <div className="space-y-3">
+                        {videoReport.label_analysis.map((item) => (
+                          <div key={item.label} className="flex items-center gap-3">
+                            <span className="text-sm text-white w-20 shrink-0">{item.label}</span>
+                            <div className="flex-1 h-6 bg-white/[0.04] rounded-full overflow-hidden relative">
+                              <div
+                                className="h-full rounded-full bg-gradient-to-r from-[#7C5CFF] to-[#69E7FF]"
+                                style={{ width: `${Math.min(100, (item.total_count / videoReport.summary.total_objects) * 100)}%` }}
+                              />
+                            </div>
+                            <span className="text-xs text-white/50 w-16 text-right shrink-0">{item.total_count} 次</span>
+                            <span className="text-xs text-[#62FAD3] w-20 text-right shrink-0">置信度 {Math.round(item.avg_confidence * 100)}%</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Alerts summary */}
+                  <div className={`rounded-2xl p-5 ${videoReport.alerts_summary[0] === '未发现异常告警' ? 'bg-[#62FAD3]/10 border border-[#62FAD3]/30' : 'bg-[#FFB020]/10 border border-[#FFB020]/30'}`}>
+                    <h3 className={`text-sm font-semibold mb-2 ${videoReport.alerts_summary[0] === '未发现异常告警' ? 'text-[#62FAD3]' : 'text-[#FFB020]'}`}>告警汇总</h3>
+                    <ul className="space-y-1">
+                      {videoReport.alerts_summary.map((alert, i) => (
+                        <li key={i} className={`text-sm ${videoReport.alerts_summary[0] === '未发现异常告警' ? 'text-[#62FAD3]/80' : 'text-[#FFB020]/80'}`}>• {alert}</li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  {/* Timeline */}
+                  <div className="bg-white/[0.04] backdrop-blur-md border border-white/[0.08] rounded-2xl p-5">
+                    <h3 className="text-sm font-semibold text-white/70 mb-3">时间轴</h3>
+                    <div className="flex items-center gap-1 overflow-x-auto pb-2">
+                      {videoReport.timeline.map((t) => (
+                        <button
+                          key={t.index}
+                          onClick={() => { setCurrentFrameIdx(t.index); setVideoTab('frames'); }}
+                          className={`shrink-0 w-12 h-12 rounded-lg flex flex-col items-center justify-center text-xs transition-all border ${
+                            t.is_keyframe
+                              ? 'bg-[#7C5CFF]/20 border-[#7C5CFF]/40 text-white hover:bg-[#7C5CFF]/30'
+                              : 'bg-white/[0.04] border-white/[0.06] text-white/40 hover:text-white/60'
+                          }`}
+                          title={`第${t.index + 1}帧 - ${t.scene_type}${t.matched_labels.length > 0 ? ` [${t.matched_labels.join(',')}]` : ''}`}
+                        >
+                          <span className="font-medium">{t.timestamp}s</span>
+                          {t.object_count > 0 && <span className="text-[10px] text-[#69E7FF]">{t.object_count}</span>}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Keyframe list */}
+                  {videoReport.keyframes.length > 0 && (
+                    <div className="bg-white/[0.04] backdrop-blur-md border border-white/[0.08] rounded-2xl p-5">
+                      <h3 className="text-sm font-semibold text-white/70 mb-3">关键帧摘要</h3>
+                      <div className="space-y-2">
+                        {videoReport.keyframes.map((kf) => (
+                          <div
+                            key={kf.index}
+                            className="flex items-center gap-3 p-3 rounded-lg bg-white/[0.03] hover:bg-white/[0.06] transition-all cursor-pointer"
+                            onClick={() => { setCurrentFrameIdx(kf.index); setVideoTab('frames'); }}
+                          >
+                            <span className="text-xs text-white/30 w-10 shrink-0">{kf.timestamp}s</span>
+                            <span className="text-xs text-white/50 w-20 shrink-0">{kf.scene_type}</span>
+                            <span className="text-sm text-white flex-1">{kf.keyframe_reason}</span>
+                            <div className="flex gap-1 shrink-0">
+                              {kf.matched_labels.map((l) => (
+                                <span key={l} className="text-[10px] px-1.5 py-0.5 rounded bg-[#7C5CFF]/20 text-[#7C5CFF]">{l}</span>
+                              ))}
+                            </div>
+                            {kf.alerts.length > 0 && (
+                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#FFB020]/20 text-[#FFB020]">{kf.alerts.length}告警</span>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+
+              {videoTab === 'frames' && videoFrames.length > 0 && (
+                <>
+                  {/* Frame navigation */}
+                  <div className="flex items-center gap-2 overflow-x-auto pb-2">
+                    {videoFrames.map((f) => (
+                      <button
+                        key={f.index}
+                        onClick={() => setCurrentFrameIdx(f.index)}
+                        className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                          f.is_keyframe
+                            ? f.index === currentFrameIdx
+                              ? 'bg-[#7C5CFF] text-white'
+                              : 'bg-[#7C5CFF]/20 text-[#7C5CFF] hover:bg-[#7C5CFF]/30'
+                            : f.index === currentFrameIdx
+                              ? 'bg-white/20 text-white'
+                              : 'bg-white/[0.06] text-white/40 hover:text-white/60'
+                        }`}
+                      >
+                        {f.timestamp}s {f.is_keyframe && '★'}
+                      </button>
+                    ))}
+                  </div>
+
+                  {(() => {
+                    const frame = videoFrames[currentFrameIdx];
+                    if (!frame) return null;
+                    return (
+                      <>
+                        {/* Frame info */}
+                        <div className="bg-white/[0.04] backdrop-blur-md border border-white/[0.08] rounded-2xl p-5">
+                          <div className="grid grid-cols-4 gap-4 text-sm">
+                            <div>
+                              <span className="text-white/40">帧序号</span>
+                              <p className="text-white font-medium mt-0.5">第 {frame.index + 1} 帧</p>
+                            </div>
+                            <div>
+                              <span className="text-white/40">时间戳</span>
+                              <p className="text-white font-medium mt-0.5">{frame.timestamp}s</p>
+                            </div>
+                            <div>
+                              <span className="text-white/40">场景</span>
+                              <p className="text-white font-medium mt-0.5">{frame.scene_type}</p>
+                            </div>
+                            <div>
+                              <span className="text-white/40">关键帧</span>
+                              <p className={`font-medium mt-0.5 ${frame.is_keyframe ? 'text-[#7C5CFF]' : 'text-white/40'}`}>
+                                {frame.is_keyframe ? '是' : '否'} {frame.keyframe_reason}
+                              </p>
+                            </div>
+                          </div>
+                          {frame.matched_labels.length > 0 && (
+                            <div className="flex gap-2 mt-3">
+                              {frame.matched_labels.map((l) => (
+                                <span key={l} className="text-xs px-2 py-1 rounded bg-[#7C5CFF]/20 text-[#7C5CFF]">{l}</span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Frame image with bboxes */}
+                        <div className="bg-white/[0.04] backdrop-blur-md border border-white/[0.08] rounded-2xl p-4">
+                          <div className="flex items-center justify-between mb-3">
+                            <h3 className="text-sm font-semibold text-white/70">
+                              帧画面
+                              {frame.objects.length > 0 && (
+                                <span className="ml-2 text-[#62FAD3]">识别 {frame.objects.length} 个目标</span>
+                              )}
+                            </h3>
+                            <button
+                              onClick={() => { setZoomedImage(frame.base64); setZoomedObjects(frame.objects || null); }}
+                              className="text-xs text-[#69E7FF] hover:underline"
+                            >
+                              放大查看
+                            </button>
+                          </div>
+                          <div
+                            className="relative cursor-zoom-in"
+                            onDoubleClick={() => { setZoomedImage(frame.base64); setZoomedObjects(frame.objects || null); }}
+                          >
+                            <img
+                              src={frame.base64}
+                              alt={`帧${frame.index + 1}`}
+                              className="w-full h-auto rounded-lg"
+                            />
+                            {renderBboxOverlay(frame.objects)}
+                          </div>
+                          {frame.objects.length > 0 && (
+                            <div className="flex flex-wrap gap-3 mt-3">
+                              {objectStats(frame.objects).map((s) => (
+                                <div key={s.label} className="flex items-center gap-1.5 text-xs">
+                                  <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: s.color }} />
+                                  <span className="text-white/60">{s.label}({s.count})</span>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Frame objects table */}
+                        {frame.objects.length > 0 && (
+                          <div className="bg-white/[0.04] backdrop-blur-md border border-white/[0.08] rounded-2xl p-5">
+                            <h3 className="text-sm font-semibold text-white/70 mb-3">检测详情</h3>
+                            <div className="overflow-x-auto">
+                              <table className="w-full text-sm">
+                                <thead>
+                                  <tr className="text-white/40 border-b border-white/[0.06]">
+                                    <th className="text-left py-2 px-3">标签</th>
+                                    <th className="text-left py-2 px-3">置信度</th>
+                                    <th className="text-left py-2 px-3">位置</th>
+                                    <th className="text-left py-2 px-3">属性</th>
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  {frame.objects.map((obj, i) => (
+                                    <tr key={i} className="border-b border-white/[0.04] hover:bg-white/[0.02]">
+                                      <td className="py-2 px-3">
+                                        <span className="inline-flex items-center gap-1.5">
+                                          <span className="w-2 h-2 rounded-full" style={{ backgroundColor: obj.color }} />
+                                          <span className="text-white">{obj.label}</span>
+                                        </span>
+                                      </td>
+                                      <td className="py-2 px-3">
+                                        <span className="text-[#62FAD3]">{Math.round(obj.confidence * 100)}%</span>
+                                      </td>
+                                      <td className="py-2 px-3 text-white/50 text-xs">
+                                        {obj.bbox ? `(${obj.bbox.x.toFixed(1)}%, ${obj.bbox.y.toFixed(1)}%)` : '-'}
+                                      </td>
+                                      <td className="py-2 px-3 text-white/50 text-xs max-w-[150px] truncate">
+                                        {obj.attributes || '-'}
+                                      </td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Frame alerts */}
+                        {frame.alerts.length > 0 && (
+                          <div className="bg-[#FFB020]/10 border border-[#FFB020]/30 rounded-2xl p-5">
+                            <h3 className="text-sm font-semibold text-[#FFB020] mb-2">告警</h3>
+                            <ul className="space-y-1">
+                              {frame.alerts.map((alert, i) => (
+                                <li key={i} className="text-sm text-[#FFB020]/80">• {alert}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                      </>
+                    );
+                  })()}
+                </>
+              )}
             </div>
           )}
         </div>
