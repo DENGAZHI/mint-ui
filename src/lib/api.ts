@@ -54,13 +54,14 @@ export const uploadApi = {
 
 // 多模态智能检测
 export const detectApi = {
-  detect: async (files: File[], options?: { scene_id?: string; label_names?: string[]; threshold?: number; output_mode?: string }) => {
+  detect: async (files: File[], options?: { scene_id?: string; label_names?: string[]; threshold?: number; output_mode?: string; model_id?: string }) => {
     const formData = new FormData();
     files.forEach((f) => formData.append("images", f));
     if (options?.scene_id) formData.append("scene_id", options.scene_id);
     if (options?.label_names?.length) formData.append("label_names", JSON.stringify(options.label_names));
     if (options?.threshold !== undefined) formData.append("threshold", options.threshold.toString());
     if (options?.output_mode) formData.append("output_mode", options.output_mode);
+    if (options?.model_id) formData.append("model_id", options.model_id);
 
     const res = await fetch(`${BASE_URL}/api/detect`, {
       method: "POST",
@@ -133,4 +134,33 @@ export const sceneApi = {
     request<Record<string, unknown>>("/api/scenes", { method: "POST", body: JSON.stringify(data) }),
   delete: (id: string) =>
     request<void>(`/api/scenes?id=${id}`, { method: "DELETE" }),
+};
+
+// 模型管理
+export const modelApi = {
+  list: (enabled?: boolean) =>
+    request<Array<Record<string, unknown>>>(`/api/models${enabled !== undefined ? `?enabled=${enabled}` : ""}`),
+  create: (data: Record<string, unknown>) =>
+    request<Record<string, unknown>>("/api/models", { method: "POST", body: JSON.stringify(data) }),
+  update: (id: string, data: Record<string, unknown>) =>
+    request<Record<string, unknown>>(`/api/models/${id}`, { method: "PUT", body: JSON.stringify(data) }),
+  delete: (id: string) =>
+    request<void>(`/api/models/${id}`, { method: "DELETE" }),
+};
+
+// Token 用量统计
+export const tokenUsageApi = {
+  list: (params?: { model_id?: string; days?: number; page?: number; page_size?: number }) => {
+    const searchParams = new URLSearchParams();
+    if (params?.model_id) searchParams.set("model_id", params.model_id);
+    if (params?.days) searchParams.set("days", String(params.days));
+    if (params?.page) searchParams.set("page", String(params.page));
+    if (params?.page_size) searchParams.set("page_size", String(params.page_size));
+    const qs = searchParams.toString();
+    return request<{ records: Array<Record<string, unknown>>; total: number; page: number; page_size: number; stats: Record<string, unknown> }>(
+      `/api/token-usage${qs ? `?${qs}` : ""}`
+    );
+  },
+  record: (data: Record<string, unknown>) =>
+    request<Record<string, unknown>>("/api/token-usage", { method: "POST", body: JSON.stringify(data) }),
 };

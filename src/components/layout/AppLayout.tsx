@@ -9,13 +9,10 @@ import {
   ScanSearch,
   ListChecks,
   ChartBar,
-  Flame,
   Boxes,
-  ShieldCheck,
   Tags,
-  Workflow,
-  PlayCircle,
   Bell,
+  Coins,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -35,29 +32,16 @@ const NAV_SECTIONS = [
     ],
   },
   {
-    label: "模型训练",
-    items: [
-      { href: "/training-tasks", label: "训练任务", icon: Flame },
-      { href: "/model-library", label: "模型库", icon: Boxes },
-    ],
-  },
-  {
-    label: "验证平台",
-    items: [
-      { href: "/validation", label: "模型验证", icon: ShieldCheck },
-    ],
-  },
-  {
     label: "标签系统",
     items: [
       { href: "/label-management", label: "标签管理", icon: Tags },
     ],
   },
   {
-    label: "智能工作流",
+    label: "模型管理",
     items: [
-      { href: "/workflow-designer", label: "流程设计器", icon: Workflow },
-      { href: "/workflow-instances", label: "流程实例", icon: PlayCircle },
+      { href: "/model-management", label: "模型配置", icon: Boxes },
+      { href: "/token-usage", label: "用量统计", icon: Coins },
     ],
   },
 ];

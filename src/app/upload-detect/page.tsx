@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback } from 'react';
-import { detectApi, labelApi, sceneApi } from '@/lib/api';
+import { useState, useEffect, useCallback } from 'react';
+import { detectApi, labelApi, sceneApi, modelApi } from '@/lib/api';
 
 // Types
 interface DetectionObject {
@@ -42,6 +42,15 @@ interface Scene {
   labels?: { id: string; name: string; color: string; category: string; description: string }[];
 }
 
+interface ModelItem {
+  id: string;
+  name: string;
+  model_id: string;
+  provider: string;
+  is_default: boolean;
+  is_enabled: boolean;
+}
+
 type OutputMode = 'detect' | 'segment' | 'detect_segment';
 
 const OUTPUT_MODE_OPTIONS: { value: OutputMode; label: string; desc: string }[] = [
@@ -49,13 +58,6 @@ const OUTPUT_MODE_OPTIONS: { value: OutputMode; label: string; desc: string }[] 
   { value: 'segment', label: '分割', desc: '描述目标区域轮廓' },
   { value: 'detect_segment', label: '检测+分割', desc: '同时标注框和区域描述' },
 ];
-
-const DEFAULT_COLORS = ['#3B82F6', '#10B981', '#F97316', '#EF4444', '#8B5CF6', '#EC4899', '#14B8A6', '#F59E0B'];
-
-function getLabelColor(labelName: string, labels: Label[]): string {
-  const found = labels.find((l) => l.name === labelName);
-  return found?.color || '#7C5CFF';
-}
 
 export default function UploadDetectPage() {
   const [files, setFiles] = useState<File[]>([]);
@@ -70,10 +72,15 @@ export default function UploadDetectPage() {
   const [results, setResults] = useState<ImageResult[]>([]);
   const [currentResultIdx, setCurrentResultIdx] = useState(0);
   const [zoomedImage, setZoomedImage] = useState<string | null>(null);
+  const [zoomedObjects, setZoomedObjects] = useState<DetectionObject[] | null>(null);
+  const [models, setModels] = useState<ModelItem[]>([]);
+  const [selectedModelId, setSelectedModelId] = useState<string>('');
+  const [lastTokenUsage, setLastTokenUsage] = useState<{ input_tokens: number; output_tokens: number; total_tokens: number; model_name: string } | null>(null);
 
   useEffect(() => {
     loadLabels();
     loadScenes();
+    loadModels();
   }, []);
 
   const loadLabels = async () => {
@@ -87,6 +94,17 @@ export default function UploadDetectPage() {
     try {
       const data = await sceneApi.list();
       setScenes((data || []) as unknown as Scene[]);
+    } catch { /* ignore */ }
+  };
+
+  const loadModels = async () => {
+    try {
+      const data = await modelApi.list(true);
+      const modelList = (data || []) as unknown as ModelItem[];
+      setModels(modelList);
+      const defaultModel = modelList.find((m) => m.is_default);
+      if (defaultModel) setSelectedModelId(defaultModel.id);
+      else if (modelList.length > 0) setSelectedModelId(modelList[0].id);
     } catch { /* ignore */ }
   };
 
@@ -137,6 +155,7 @@ export default function UploadDetectPage() {
     if (files.length === 0) return;
     setDetecting(true);
     setResults([]);
+    setLastTokenUsage(null);
 
     try {
       const res = await detectApi.detect(files, {
@@ -144,10 +163,19 @@ export default function UploadDetectPage() {
         label_names: selectedLabels.length > 0 ? selectedLabels : labels.map((l) => l.name),
         threshold,
         output_mode: outputMode,
+        model_id: selectedModelId || undefined,
       });
       if (res?.results) {
         setResults(res.results);
         setCurrentResultIdx(0);
+      }
+      if (res?.token_usage) {
+        setLastTokenUsage({
+          input_tokens: res.token_usage.input_tokens,
+          output_tokens: res.token_usage.output_tokens,
+          total_tokens: res.token_usage.total_tokens,
+          model_name: res.model?.name || '未知',
+        });
       }
     } catch {
       setResults([{ index: 0, original_image: '', error: '检测失败，请重试' }]);
@@ -307,7 +335,7 @@ export default function UploadDetectPage() {
                       <div className="flex items-center justify-between mb-3">
                         <h3 className="text-sm font-semibold text-white/70">原图</h3>
                         <button
-                          onClick={() => setZoomedImage(currentResult.original_image)}
+                          onClick={() => { setZoomedImage(currentResult.original_image); setZoomedObjects(null); }}
                           className="text-xs text-[#69E7FF] hover:underline"
                         >
                           放大查看
@@ -315,7 +343,7 @@ export default function UploadDetectPage() {
                       </div>
                       <div
                         className="relative cursor-zoom-in"
-                        onDoubleClick={() => setZoomedImage(currentResult.original_image)}
+                        onDoubleClick={() => { setZoomedImage(currentResult.original_image); setZoomedObjects(null); }}
                       >
                         <img
                           src={currentResult.original_image}
@@ -337,7 +365,7 @@ export default function UploadDetectPage() {
                           )}
                         </h3>
                         <button
-                          onClick={() => setZoomedImage(currentResult.original_image)}
+                          onClick={() => { setZoomedImage(currentResult.original_image); setZoomedObjects(currentResult.objects || null); }}
                           className="text-xs text-[#69E7FF] hover:underline"
                         >
                           放大查看
@@ -345,7 +373,7 @@ export default function UploadDetectPage() {
                       </div>
                       <div
                         className="relative cursor-zoom-in"
-                        onDoubleClick={() => setZoomedImage(currentResult.original_image)}
+                        onDoubleClick={() => { setZoomedImage(currentResult.original_image); setZoomedObjects(currentResult.objects || null); }}
                       >
                         <img
                           src={currentResult.original_image}
@@ -530,6 +558,50 @@ export default function UploadDetectPage() {
             </p>
           </div>
 
+          {/* Model selection */}
+          <div className="bg-white/[0.04] backdrop-blur-md border border-white/[0.08] rounded-2xl p-5">
+            <label className="text-sm text-white/50 mb-2 block">识别模型</label>
+            <select
+              value={selectedModelId}
+              onChange={(e) => setSelectedModelId(e.target.value)}
+              className="w-full bg-white/[0.06] border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-[#7C5CFF]/50"
+            >
+              {models.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}{m.is_default ? ' (默认)' : ''}
+                </option>
+              ))}
+            </select>
+            <p className="text-xs text-white/25 mt-1.5">
+              可在「模型配置」中管理模型和定价
+            </p>
+          </div>
+
+          {/* Token usage from last detection */}
+          {lastTokenUsage && (
+            <div className="bg-white/[0.04] backdrop-blur-md border border-[#7C5CFF]/20 rounded-2xl p-5">
+              <label className="text-sm text-white/50 mb-2 block">上次消耗</label>
+              <div className="space-y-1.5 text-xs">
+                <div className="flex justify-between">
+                  <span className="text-white/30">模型</span>
+                  <span className="text-white/60">{lastTokenUsage.model_name}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-white/30">输入 Tokens</span>
+                  <span className="text-[#69E7FF]">{lastTokenUsage.input_tokens?.toLocaleString()}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-white/30">输出 Tokens</span>
+                  <span className="text-[#69E7FF]">{lastTokenUsage.output_tokens?.toLocaleString()}</span>
+                </div>
+                <div className="flex justify-between pt-1 border-t border-white/[0.06]">
+                  <span className="text-white/30">总消耗</span>
+                  <span className="text-[#62FAD3] font-medium">{lastTokenUsage.total_tokens?.toLocaleString()}</span>
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Start detection button */}
           <button
             onClick={handleDetect}
@@ -558,20 +630,54 @@ export default function UploadDetectPage() {
       {zoomedImage && (
         <div
           className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-8"
-          onClick={() => setZoomedImage(null)}
+          onClick={() => { setZoomedImage(null); setZoomedObjects(null); }}
         >
           <button
-            onClick={() => setZoomedImage(null)}
-            className="absolute top-6 right-6 text-white/60 hover:text-white text-2xl"
+            onClick={() => { setZoomedImage(null); setZoomedObjects(null); }}
+            className="absolute top-6 right-6 text-white/60 hover:text-white text-2xl z-10"
           >
             ✕
           </button>
-          <img
-            src={zoomedImage}
-            alt="放大查看"
-            className="max-w-full max-h-full object-contain"
+          <div
+            className="relative max-w-full max-h-full"
             onClick={(e) => e.stopPropagation()}
-          />
+          >
+            <img
+              src={zoomedImage}
+              alt="放大查看"
+              className="max-w-[90vw] max-h-[85vh] object-contain"
+            />
+            {/* Annotation overlay in zoomed view */}
+            {zoomedObjects && zoomedObjects.length > 0 && outputMode !== 'segment' && (
+              <div className="absolute inset-0 pointer-events-none">
+                {zoomedObjects.map((obj, idx) => {
+                  const { x, y, width, height } = obj.bbox || { x: 0, y: 0, width: 0, height: 0 };
+                  if (width <= 0 || height <= 0) return null;
+                  return (
+                    <div key={idx} className="absolute" style={{ left: `${x}%`, top: `${y}%`, width: `${width}%`, height: `${height}%` }}>
+                      <div
+                        className="w-full h-full rounded-sm"
+                        style={{
+                          border: `2px solid ${obj.color}`,
+                          boxShadow: `0 0 6px ${obj.color}60`,
+                        }}
+                      />
+                      <div
+                        className="absolute -top-7 left-0 px-2 py-0.5 rounded text-xs font-medium whitespace-nowrap leading-tight"
+                        style={{
+                          backgroundColor: obj.color,
+                          color: '#fff',
+                          boxShadow: `0 1px 4px ${obj.color}60`,
+                        }}
+                      >
+                        {obj.label} {Math.round(obj.confidence * 100)}%
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>

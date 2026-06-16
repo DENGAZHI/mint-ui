@@ -44,10 +44,28 @@ export async function POST(request: NextRequest) {
     const sceneId = formData.get('scene_id') as string | null;
     const labelNamesStr = formData.get('label_names') as string | null;
     const outputMode = (formData.get('output_mode') as OutputMode) || 'detect';
+    const modelId = formData.get('model_id') as string | null;
 
     if (!files || files.length === 0) {
       return NextResponse.json({ success: false, error: '请上传至少一张图片' }, { status: 400 });
     }
+
+    // 1.5 获取模型配置
+    interface ModelConfig { id: string; name: string; model_id: string; provider: string; input_price_per_1k: number; output_price_per_1k: number }
+    let selectedModel: ModelConfig | null = null;
+    if (modelId) {
+      const { data: modelData } = await supabase.from('models').select('*').eq('id', modelId).single();
+      if (modelData) selectedModel = modelData as ModelConfig;
+    }
+    if (!selectedModel) {
+      const { data: defaultModel } = await supabase.from('models').select('*').eq('is_default', true).eq('is_enabled', true).single();
+      if (defaultModel) selectedModel = defaultModel as ModelConfig;
+    }
+    if (!selectedModel) {
+      const { data: firstModel } = await supabase.from('models').select('*').eq('is_enabled', true).order('created_at', { ascending: true }).limit(1).single();
+      if (firstModel) selectedModel = firstModel as ModelConfig;
+    }
+    const llmModelId = selectedModel?.model_id || 'doubao-seed-2-0-pro-260215';
 
     // 1. 从数据库读取启用的标签
     let labels: LabelItem[] = [];
@@ -195,6 +213,8 @@ ${objectsFormat}
     const llm = new LLMClient(config, customHeaders);
 
     const results: DetectResult[] = [];
+    let totalInputTokens = 0;
+    let totalOutputTokens = 0;
 
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
@@ -232,11 +252,18 @@ ${objectsFormat}
         ];
 
         const response = await llm.invoke(messages, {
-          model: 'doubao-seed-2-0-pro-260215',
+          model: llmModelId,
           temperature: 0.3,
         });
 
         const content = response.content || '';
+
+        // 提取 token 用量
+        const usage = (response as unknown as Record<string, unknown>).usage as { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number } | undefined;
+        if (usage) {
+          totalInputTokens += usage.prompt_tokens || 0;
+          totalOutputTokens += usage.completion_tokens || 0;
+        }
 
         // 解析 JSON
         let parsed: {
@@ -421,12 +448,40 @@ ${objectsFormat}
       }
     }
 
+    // 8. 记录 token 使用量
+    if (selectedModel && (totalInputTokens > 0 || totalOutputTokens > 0)) {
+      const inputPrice = Number(selectedModel.input_price_per_1k) || 0;
+      const outputPrice = Number(selectedModel.output_price_per_1k) || 0;
+      const inputCost = (totalInputTokens / 1000) * inputPrice;
+      const outputCost = (totalOutputTokens / 1000) * outputPrice;
+      await supabase.from('token_usage').insert({
+        task_id: taskId,
+        model_id: selectedModel.id,
+        model_name: selectedModel.name,
+        input_tokens: totalInputTokens,
+        output_tokens: totalOutputTokens,
+        total_tokens: totalInputTokens + totalOutputTokens,
+        input_cost: inputCost,
+        output_cost: outputCost,
+        total_cost: inputCost + outputCost,
+        image_count: completedResults.length,
+        labels_used: targetLabelNames,
+        output_mode: outputMode,
+      });
+    }
+
     return NextResponse.json({
       success: true,
       data: {
         task_id: taskId,
+        model: selectedModel ? { id: selectedModel.id, name: selectedModel.name, model_id: selectedModel.model_id } : null,
         labels_used: targetLabelNames,
         output_mode: outputMode,
+        token_usage: {
+          input_tokens: totalInputTokens,
+          output_tokens: totalOutputTokens,
+          total_tokens: totalInputTokens + totalOutputTokens,
+        },
         results,
       },
     });

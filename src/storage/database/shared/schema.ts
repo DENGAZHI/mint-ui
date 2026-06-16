@@ -126,3 +126,54 @@ export const results = pgTable(
     index("results_created_at_idx").on(table.created_at),
   ]
 );
+
+// 模型管理表
+export const models = pgTable(
+  "models",
+  {
+    id: varchar("id", { length: 36 }).primaryKey().default(sql`gen_random_uuid()`),
+    name: varchar("name", { length: 100 }).notNull(),
+    provider: varchar("provider", { length: 50 }).notNull().default("doubao"),
+    model_id: varchar("model_id", { length: 200 }).notNull(),
+    description: text("description"),
+    is_multimodal: boolean("is_multimodal").default(true),
+    max_tokens: integer("max_tokens").default(4096),
+    input_price_per_1k: text("input_price_per_1k").default("0"),
+    output_price_per_1k: text("output_price_per_1k").default("0"),
+    is_default: boolean("is_default").default(false),
+    is_enabled: boolean("is_enabled").default(true),
+    config: jsonb("config").default({}),
+    created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updated_at: timestamp("updated_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("models_provider_idx").on(table.provider),
+    index("models_enabled_idx").on(table.is_enabled),
+  ]
+);
+
+// Token消耗统计表
+export const token_usage = pgTable(
+  "token_usage",
+  {
+    id: varchar("id", { length: 36 }).primaryKey().default(sql`gen_random_uuid()`),
+    task_id: varchar("task_id", { length: 36 }).references(() => tasks.id, { onDelete: "set null" }),
+    model_id: varchar("model_id", { length: 36 }).references(() => models.id, { onDelete: "set null" }),
+    model_name: varchar("model_name", { length: 100 }),
+    input_tokens: integer("input_tokens").default(0),
+    output_tokens: integer("output_tokens").default(0),
+    total_tokens: integer("total_tokens").default(0),
+    input_cost: text("input_cost").default("0"),
+    output_cost: text("output_cost").default("0"),
+    total_cost: text("total_cost").default("0"),
+    image_count: integer("image_count").default(0),
+    labels_used: text("labels_used").array(),
+    output_mode: varchar("output_mode", { length: 20 }).default("detect"),
+    created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("token_usage_task_id_idx").on(table.task_id),
+    index("token_usage_model_id_idx").on(table.model_id),
+    index("token_usage_created_at_idx").on(table.created_at),
+  ]
+);
