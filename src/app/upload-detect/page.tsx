@@ -7,7 +7,7 @@ import { detectApi, labelApi, sceneApi, modelApi } from '@/lib/api';
 interface DetectionObject {
   label: string;
   confidence: number;
-  bbox: number[]; // [x_min, y_min, x_max, y_max] 0-1 normalized
+  bbox: { x: number; y: number; width: number; height: number };
   segmentation_desc?: string;
   attributes?: string;
   color: string;
@@ -388,16 +388,10 @@ export default function UploadDetectPage() {
     return (
       <div className="absolute inset-0 pointer-events-none">
         {objects.map((obj, idx) => {
-          const bbox = obj.bbox || [0, 0, 0, 0];
-          const xMin = bbox[0] * 100;
-          const yMin = bbox[1] * 100;
-          const xMax = bbox[2] * 100;
-          const yMax = bbox[3] * 100;
-          const width = xMax - xMin;
-          const height = yMax - yMin;
+          const { x, y, width, height } = obj.bbox || { x: 0, y: 0, width: 0, height: 0 };
           if (width <= 0 || height <= 0) return null;
           return (
-            <div key={idx} className="absolute" style={{ left: `${xMin}%`, top: `${yMin}%`, width: `${width}%`, height: `${height}%` }}>
+            <div key={idx} className="absolute" style={{ left: `${x}%`, top: `${y}%`, width: `${width}%`, height: `${height}%` }}>
               {/* Bounding box */}
               <div
                 className="w-full h-full rounded-sm"
@@ -738,7 +732,7 @@ export default function UploadDetectPage() {
                                 </td>
                                 {outputMode !== 'segment' && (
                                   <td className="py-2 px-3 text-white/50 text-xs">
-                                    {obj.bbox && obj.bbox.length >= 4 ? `(${(obj.bbox[0]*100).toFixed(1)}%, ${(obj.bbox[1]*100).toFixed(1)}%) ${((obj.bbox[2]-obj.bbox[0])*100).toFixed(1)}%×${((obj.bbox[3]-obj.bbox[1])*100).toFixed(1)}%` : '-'}
+                                    {obj.bbox ? `(${obj.bbox.x.toFixed(1)}%, ${obj.bbox.y.toFixed(1)}%) ${obj.bbox.width.toFixed(1)}%×${obj.bbox.height.toFixed(1)}%` : '-'}
                                   </td>
                                 )}
                                 {outputMode !== 'detect' && (
@@ -1045,7 +1039,7 @@ export default function UploadDetectPage() {
                                         <span className="text-[#62FAD3]">{Math.round(obj.confidence * 100)}%</span>
                                       </td>
                                       <td className="py-2 px-3 text-white/50 text-xs">
-                                        {obj.bbox && obj.bbox.length >= 4 ? `(${(obj.bbox[0]*100).toFixed(1)}%, ${(obj.bbox[1]*100).toFixed(1)}%)` : '-'}
+                                        {obj.bbox ? `(${obj.bbox.x.toFixed(1)}%, ${obj.bbox.y.toFixed(1)}%)` : '-'}
                                       </td>
                                       <td className="py-2 px-3 text-white/50 text-xs max-w-[150px] truncate">
                                         {obj.attributes || '-'}
@@ -1279,16 +1273,10 @@ export default function UploadDetectPage() {
             {zoomedObjects && zoomedObjects.length > 0 && outputMode !== 'segment' && (
               <div className="absolute inset-0 pointer-events-none">
                 {zoomedObjects.map((obj, idx) => {
-                  const bbox = obj.bbox || [0, 0, 0, 0];
-                  const xMin = bbox[0] * 100;
-                  const yMin = bbox[1] * 100;
-                  const xMax = bbox[2] * 100;
-                  const yMax = bbox[3] * 100;
-                  const width = xMax - xMin;
-                  const height = yMax - yMin;
+                  const { x, y, width, height } = obj.bbox || { x: 0, y: 0, width: 0, height: 0 };
                   if (width <= 0 || height <= 0) return null;
                   return (
-                    <div key={idx} className="absolute" style={{ left: `${xMin}%`, top: `${yMin}%`, width: `${width}%`, height: `${height}%` }}>
+                    <div key={idx} className="absolute" style={{ left: `${x}%`, top: `${y}%`, width: `${width}%`, height: `${height}%` }}>
                       <div
                         className="w-full h-full rounded-sm"
                         style={{

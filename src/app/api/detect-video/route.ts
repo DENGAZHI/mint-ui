@@ -273,7 +273,7 @@ export async function POST(request: NextRequest) {
       objects: Array<{
         label: string;
         confidence: number;
-        bbox: number[];  // [x_min, y_min, x_max, y_max] 归一化0-1
+        bbox: { x: number; y: number; width: number; height: number };
         attributes?: string;
       }>;
       alerts: string[];
@@ -289,48 +289,32 @@ export async function POST(request: NextRequest) {
     // 阶段1: 逐帧检测 + 关键帧筛选
     for (let i = 0; i < frames.length; i++) {
       try {
-        const systemPrompt = `你是一个专业的AI视觉分析系统，正在分析视频帧。
+        const systemPrompt = `你是一个专业的AI视觉分析系统，正在分析视频帧。请对给定帧进行目标检测和场景分析。
 
-# 通用检测规则
-1. 用户要求你检测：${targetLabels.join('、')}
-2. 你必须只针对这些指定目标进行检测。
-3. 即使画面中有其他物体，只要用户没提，坚决忽略。
+重点检测目标：${targetLabels.join('、')}
 
-# 标签名称规则
-- label字段必须体现用户的标签名称
-- 如果标签是识别类（如"鸟类识别"、"物种识别"、"车牌识别"），label格式为"标签名(具体识别结果)"，例如"鸟类识别(东方白鹳)"、"车牌识别(京A12345)"
-- 如果标签是普通检测类（如"人员"、"车辆"），label直接使用标签名
-
-# 坐标输出原则
-- bbox使用归一化坐标[0~1]，格式为 [x_min, y_min, x_max, y_max]
-- 坐标值均为0到1之间的小数，表示相对图像的比例位置
-- 为补偿坐标偏差，检测框的宽度和高度应向外扩展约5%
-
-# 输出格式（严格JSON，不要包含其他文字）
+输出格式要求（严格JSON，不要包含其他文字）：
 {
-  "scene_type": "场景类型",
-  "scene_description": "场景简短描述",
+  "scene_type": "场景类型（如：交通路口、工厂车间、户外自然等）",
+  "scene_description": "场景中发生的事情，简短描述",
   "objects": [
     {
-      "label": "鸟类识别(东方白鹳)",
+      "label": "目标名称（必须使用中文，尽量匹配给定的检测标签之一）",
       "confidence": 0.95,
-      "bbox": [0.1, 0.2, 0.5, 0.8]
-    },
-    {
-      "label": "人员",
-      "confidence": 0.88,
-      "bbox": [0.6, 0.3, 0.9, 0.9]
+      "bbox": {"x": 5, "y": 10, "width": 30, "height": 40},
+      "attributes": "目标属性描述"
     }
   ],
-  "alerts": ["告警信息（如有异常）"],
+  "alerts": ["告警信息（如有异常或违规）"],
   "is_keyframe": true,
-  "keyframe_reason": "关键帧原因"
+  "keyframe_reason": "关键帧原因（如：发现目标、场景变化、异常行为等）"
 }
 
-重要：
-- label必须直接使用用户指定的标签名，识别类标签后面用括号标注具体识别结果
-- 如果没有检测到指定目标，objects为空数组
-- is_keyframe: 如果检测到目标物体或出现异常，设为true`;
+重要说明：
+- bbox使用百分比坐标(0-100)，表示目标在图像中的相对位置和大小
+- is_keyframe: 如果该帧有明确检测到目标物体、出现异常/告警、或与前后帧场景明显不同，设为true
+- keyframe_reason: 简短说明为什么这是（或不是）关键帧
+- 如果没有检测到任何目标，objects可以为空数组`;
 
         const messages = [
           { role: 'system' as const, content: systemPrompt },
@@ -338,7 +322,7 @@ export async function POST(request: NextRequest) {
             role: 'user' as const,
             content: [
               { type: 'image_url' as const, image_url: { url: frames[i].base64, detail: 'low' as const } },
-              { type: 'text' as const, text: `请检测：${targetLabels.join('、')}\n这是视频第${i + 1}帧（共${frames.length}帧，时间戳: ${frames[i].timestamp}秒）。` },
+              { type: 'text' as const, text: `这是视频第${i + 1}帧（共${frames.length}帧，时间戳: ${frames[i].timestamp}秒），请检测分析。` },
             ],
           },
         ];
@@ -373,32 +357,7 @@ export async function POST(request: NextRequest) {
           try { parsed = JSON.parse(jsonMatch[0]); } catch { /* ignore */ }
         }
 
-        const rawObjects = (parsed?.objects as Array<{ label: string; confidence: number; bbox: number[] | { x: number; y: number; width: number; height: number }; attributes?: string }>) || [];
-        const objects = rawObjects.map(obj => {
-          let normalizedBbox: number[];
-          if (Array.isArray(obj.bbox) && obj.bbox.length >= 4) {
-            normalizedBbox = obj.bbox.slice(0, 4).map(Number);
-          } else if (obj.bbox && typeof obj.bbox === 'object' && 'x' in obj.bbox) {
-            // 旧格式 {x, y, width, height} 百分比(0-100) → 归一化(0-1)
-            normalizedBbox = [
-              obj.bbox.x / 100,
-              obj.bbox.y / 100,
-              (obj.bbox.x + obj.bbox.width) / 100,
-              (obj.bbox.y + obj.bbox.height) / 100,
-            ];
-          } else {
-            normalizedBbox = [0, 0, 0, 0];
-          }
-          // bbox 外扩 5% 补偿坐标偏差
-          const expand = 0.05;
-          normalizedBbox = [
-            Math.max(0, normalizedBbox[0] - expand),
-            Math.max(0, normalizedBbox[1] - expand),
-            Math.min(1, normalizedBbox[2] + expand),
-            Math.min(1, normalizedBbox[3] + expand),
-          ];
-          return { label: obj.label, confidence: obj.confidence, bbox: normalizedBbox, attributes: obj.attributes };
-        });
+        const objects = (parsed?.objects as Array<{ label: string; confidence: number; bbox: { x: number; y: number; width: number; height: number }; attributes?: string }>) || [];
         const alerts = (parsed?.alerts as string[]) || [];
         const isKeyframe = (parsed?.is_keyframe as boolean) ?? (objects.length > 0 || alerts.length > 0);
         const keyframeReason = (parsed?.keyframe_reason as string) || (objects.length > 0 ? `检测到${objects.length}个目标` : '普通帧');

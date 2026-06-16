@@ -14,7 +14,7 @@ type TaskStatus = 'pending' | 'processing' | 'running' | 'completed' | 'failed' 
 interface DetectionObject {
   label: string;
   confidence: number;
-  bbox: number[]; // [x_min, y_min, x_max, y_max] 0-1 normalized
+  bbox: { x: number; y: number; width: number; height: number };
   color?: string;
   category?: string;
   attributes?: string;
@@ -131,12 +131,12 @@ export default function DetectTasksPage() {
     return (
       <div className="absolute inset-0">
         {result.objects.map((obj: DetectionObject, i: number) => {
-          if (!obj.bbox || !Array.isArray(obj.bbox) || obj.bbox.length < 4) return null;
-          const [bXMin, bYMin, bXMax, bYMax] = obj.bbox;
+          if (!obj.bbox) return null;
+          const { x, y, width: w, height: h } = obj.bbox;
           const color = obj.color || "#7C5CFF";
           const isSegmentation = obj.mask_contour && obj.mask_contour.length > 0;
           return (
-            <div key={i} className="absolute" style={{ left: `${bXMin * 100}%`, top: `${bYMin * 100}%`, width: `${(bXMax - bXMin) * 100}%`, height: `${(bYMax - bYMin) * 100}%` }}>
+            <div key={i} className="absolute" style={{ left: `${x}%`, top: `${y}%`, width: `${w}%`, height: `${h}%` }}>
               {/* Detection box */}
               {result.output_mode !== 'segmentation' && (
                 <div
