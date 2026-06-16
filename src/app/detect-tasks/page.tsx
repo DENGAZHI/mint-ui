@@ -25,6 +25,7 @@ interface DetectionObject {
 
 interface TaskResult {
   id?: string;
+  index?: number;
   original_image?: string;
   scene_type?: string;
   scene_description?: string;
@@ -33,6 +34,10 @@ interface TaskResult {
   objects: DetectionObject[];
   alerts: string[];
   output_mode?: string;
+  matched_labels?: string[];
+  is_keyframe?: boolean;
+  keyframe_reason?: string;
+  timestamp?: number;
 }
 
 interface DetectTask {
@@ -394,7 +399,236 @@ export default function DetectTasksPage() {
                 <AlertCircle className="w-8 h-8 mb-2 opacity-50" />
                 <p className="text-sm">该任务无检测结果</p>
               </div>
+            ) : selectedTask.task_type === 'video' ? (
+              /* ========= Video Task Report View ========= */
+              <div className="space-y-4">
+                {/* Video Report Summary */}
+                <div className="grid grid-cols-4 gap-3">
+                  <div className="glass rounded-lg p-3 text-center">
+                    <p className="text-xs text-[var(--muted-foreground)]">总帧数</p>
+                    <p className="text-lg font-bold text-[var(--primary)]">{taskResults.length}</p>
+                  </div>
+                  <div className="glass rounded-lg p-3 text-center">
+                    <p className="text-xs text-[var(--muted-foreground)]">关键帧</p>
+                    <p className="text-lg font-bold text-[var(--accent)]">{taskResults.filter(r => r.is_keyframe).length}</p>
+                  </div>
+                  <div className="glass rounded-lg p-3 text-center">
+                    <p className="text-xs text-[var(--muted-foreground)]">检测目标</p>
+                    <p className="text-lg font-bold text-[var(--success)]">{taskResults.reduce((s, r) => s + r.objects.length, 0)}</p>
+                  </div>
+                  <div className="glass rounded-lg p-3 text-center">
+                    <p className="text-xs text-[var(--muted-foreground)]">告警</p>
+                    <p className="text-lg font-bold text-[var(--error)]">{taskResults.reduce((s, r) => s + r.alerts.length, 0)}</p>
+                  </div>
+                </div>
+
+                {/* Frame Timeline Navigation */}
+                <div className="flex items-center gap-2 overflow-x-auto pb-2">
+                  {taskResults.map((r, idx) => {
+                    const hasAlert = r.alerts.length > 0;
+                    const isKey = !!r.is_keyframe;
+                    let btnClass = '';
+                    if (hasAlert) {
+                      btnClass = idx === currentResultIdx
+                        ? 'bg-[#FF5757] text-white'
+                        : 'bg-[#FF5757]/20 text-[#FF5757] hover:bg-[#FF5757]/30';
+                    } else if (isKey) {
+                      btnClass = idx === currentResultIdx
+                        ? 'bg-[#7C5CFF] text-white'
+                        : 'bg-[#7C5CFF]/20 text-[#7C5CFF] hover:bg-[#7C5CFF]/30';
+                    } else {
+                      btnClass = idx === currentResultIdx
+                        ? 'bg-white/20 text-white'
+                        : 'bg-white/[0.06] text-white/40 hover:text-white/60';
+                    }
+                    return (
+                      <button
+                        key={idx}
+                        onClick={() => setCurrentResultIdx(idx)}
+                        className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${btnClass}`}
+                      >
+                        {r.timestamp ?? idx}s
+                        {hasAlert && ' ⚠'}
+                        {isKey && !hasAlert && ' ★'}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Current Frame Detail */}
+                {currentDetailResult && (
+                  <>
+                    {/* Frame Info */}
+                    <div className="glass rounded-xl p-4">
+                      <div className="grid grid-cols-4 gap-4 text-sm">
+                        <div>
+                          <span className="text-[var(--muted-foreground)]">帧序号</span>
+                          <p className="text-white font-medium mt-0.5">第 {(currentDetailResult.index ?? currentResultIdx) + 1} 帧</p>
+                        </div>
+                        <div>
+                          <span className="text-[var(--muted-foreground)]">时间戳</span>
+                          <p className="text-white font-medium mt-0.5">{currentDetailResult.timestamp ?? currentResultIdx}s</p>
+                        </div>
+                        <div>
+                          <span className="text-[var(--muted-foreground)]">场景</span>
+                          <p className="text-white font-medium mt-0.5">{currentDetailResult.scene_type || '未知'}</p>
+                        </div>
+                        <div>
+                          <span className="text-[var(--muted-foreground)]">关键帧</span>
+                          <p className={`font-medium mt-0.5 ${currentDetailResult.is_keyframe ? 'text-[#7C5CFF]' : 'text-white/40'}`}>
+                            {currentDetailResult.is_keyframe ? '是' : '否'}
+                            {currentDetailResult.keyframe_reason && ` · ${currentDetailResult.keyframe_reason}`}
+                          </p>
+                        </div>
+                      </div>
+                      {currentDetailResult.matched_labels && currentDetailResult.matched_labels.length > 0 && (
+                        <div className="flex gap-2 mt-3">
+                          {currentDetailResult.matched_labels.map((l) => (
+                            <span key={l} className="text-xs px-2 py-1 rounded bg-[#7C5CFF]/20 text-[#7C5CFF]">{l}</span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Frame Image with Bounding Boxes */}
+                    <div className="glass rounded-xl p-4">
+                      <div className="flex items-center justify-between mb-3">
+                        <h3 className="text-sm font-semibold text-white/70">
+                          帧画面
+                          {currentDetailResult.objects.length > 0 && (
+                            <span className="ml-2 text-[#62FAD3]">识别 {currentDetailResult.objects.length} 个目标</span>
+                          )}
+                        </h3>
+                        {currentDetailResult.original_image && (
+                          <button
+                            onClick={() => setZoomImage(currentDetailResult.original_image!)}
+                            className="text-xs text-[#69E7FF] hover:underline"
+                          >
+                            放大查看
+                          </button>
+                        )}
+                      </div>
+                      <div
+                        className="relative cursor-zoom-in"
+                        onDoubleClick={() => {
+                          if (currentDetailResult.original_image) setZoomImage(currentDetailResult.original_image);
+                        }}
+                      >
+                        {currentDetailResult.original_image ? (
+                          <img
+                            src={currentDetailResult.original_image}
+                            alt={`帧${(currentDetailResult.index ?? currentResultIdx) + 1}`}
+                            className="w-full h-auto rounded-lg"
+                          />
+                        ) : (
+                          <div className="flex items-center justify-center h-48 text-[var(--muted-foreground)] text-sm">
+                            无帧图像
+                          </div>
+                        )}
+                        {/* Bounding Box Overlay */}
+                        {currentDetailResult.original_image && currentDetailResult.objects.length > 0 && (
+                          <div className="absolute inset-0 pointer-events-none">
+                            {currentDetailResult.objects.map((obj: DetectionObject, i: number) => {
+                              const color = obj.color || '#7C5CFF';
+                              const hasBbox = obj.bbox && obj.bbox.width > 0 && obj.bbox.height > 0;
+                              if (hasBbox) {
+                                const { x, y, width: w, height: h } = obj.bbox;
+                                return (
+                                  <div key={i} className="absolute" style={{ left: `${x}%`, top: `${y}%`, width: `${w}%`, height: `${h}%` }}>
+                                    <div className="w-full h-full rounded-sm" style={{ border: `2px solid ${color}`, boxShadow: `0 0 8px ${color}60`, backgroundColor: `${color}10` }} />
+                                    <div className="absolute -top-6 left-0 px-1.5 py-0.5 rounded text-[11px] font-medium whitespace-nowrap leading-tight" style={{ backgroundColor: color, color: '#fff', boxShadow: `0 1px 4px ${color}80` }}>
+                                      {obj.label} {Math.round(obj.confidence * 100)}%
+                                    </div>
+                                  </div>
+                                );
+                              }
+                              // No valid bbox — show label tag at image center
+                              return (
+                                <div key={i} className="absolute" style={{ left: '50%', top: `${30 + i * 10}%`, transform: 'translateX(-50%)' }}>
+                                  <div className="px-2 py-1 rounded text-xs font-medium whitespace-nowrap" style={{ backgroundColor: color, color: '#fff', boxShadow: `0 2px 6px ${color}80` }}>
+                                    {obj.label} {Math.round(obj.confidence * 100)}%
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                      {/* Object color legend */}
+                      {currentDetailResult.objects.length > 0 && (
+                        <div className="flex flex-wrap gap-3 mt-3">
+                          {(() => {
+                            const labelMap = new Map<string, { color: string; count: number }>();
+                            currentDetailResult.objects.forEach((obj: DetectionObject) => {
+                              const existing = labelMap.get(obj.label);
+                              if (existing) existing.count++;
+                              else labelMap.set(obj.label, { color: obj.color || '#7C5CFF', count: 1 });
+                            });
+                            return Array.from(labelMap.entries()).map(([label, data]) => (
+                              <div key={label} className="flex items-center gap-1.5 text-xs">
+                                <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: data.color }} />
+                                <span className="text-white/60">{label}({data.count})</span>
+                              </div>
+                            ));
+                          })()}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Alerts */}
+                    {currentDetailResult.alerts.length > 0 && (
+                      <div className="p-4 rounded-xl border border-[#FF5757]/30 bg-[#FF5757]/5">
+                        <p className="text-xs font-medium text-[#FF5757] mb-2">⚠ 告警信息</p>
+                        {currentDetailResult.alerts.map((alert: string, i: number) => (
+                          <p key={i} className="text-xs text-[#FF5757]/80">{alert}</p>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Objects Detail Table */}
+                    {currentDetailResult.objects.length > 0 && (
+                      <div className="glass rounded-xl p-4">
+                        <h3 className="text-sm font-semibold text-white/70 mb-3">检测目标详情</h3>
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-sm">
+                            <thead>
+                              <tr className="text-white/40 border-b border-white/[0.06]">
+                                <th className="text-left py-2 px-3">标签</th>
+                                <th className="text-left py-2 px-3">置信度</th>
+                                <th className="text-left py-2 px-3">位置</th>
+                                <th className="text-left py-2 px-3">属性</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {currentDetailResult.objects.map((obj: DetectionObject, i: number) => (
+                                <tr key={i} className="border-b border-white/[0.04] hover:bg-white/[0.02]">
+                                  <td className="py-2 px-3">
+                                    <span className="inline-flex items-center gap-1.5">
+                                      <span className="w-2 h-2 rounded-full" style={{ backgroundColor: obj.color || '#7C5CFF' }} />
+                                      <span className="text-white">{obj.label}</span>
+                                    </span>
+                                  </td>
+                                  <td className="py-2 px-3">
+                                    <span className="text-[#62FAD3]">{Math.round(obj.confidence * 100)}%</span>
+                                  </td>
+                                  <td className="py-2 px-3 text-white/50 text-xs">
+                                    {obj.bbox && obj.bbox.width > 0 ? `(${obj.bbox.x.toFixed(1)}%, ${obj.bbox.y.toFixed(1)}%)` : '-'}
+                                  </td>
+                                  <td className="py-2 px-3 text-white/50 text-xs max-w-[150px] truncate">
+                                    {obj.attributes || '-'}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
             ) : (
+              /* ========= Image Task View (original) ========= */
               <div className="space-y-4">
                 {/* Image Navigation */}
                 {taskResults.length > 1 && (

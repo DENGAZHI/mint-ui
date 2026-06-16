@@ -550,24 +550,42 @@ export default function UploadDetectPage() {
       <div className="absolute inset-0 pointer-events-none">
         {objects.map((obj, idx) => {
           const { x, y, width, height } = obj.bbox || { x: 0, y: 0, width: 0, height: 0 };
-          if (width <= 0 || height <= 0) return null;
+          const hasValidBbox = width > 0 && height > 0;
+          if (hasValidBbox) {
+            return (
+              <div key={idx} className="absolute" style={{ left: `${x}%`, top: `${y}%`, width: `${width}%`, height: `${height}%` }}>
+                {/* Bounding box */}
+                <div
+                  className="w-full h-full rounded-sm"
+                  style={{
+                    border: `2px solid ${obj.color}`,
+                    boxShadow: `0 0 6px ${obj.color}60`,
+                    backgroundColor: `${obj.color}10`,
+                  }}
+                />
+                {/* Label tag */}
+                <div
+                  className="absolute -top-7 left-0 px-1.5 py-0.5 rounded text-[11px] font-medium whitespace-nowrap leading-tight"
+                  style={{
+                    backgroundColor: obj.color,
+                    color: '#fff',
+                    boxShadow: `0 1px 4px ${obj.color}80`,
+                  }}
+                >
+                  {obj.label} {Math.round(obj.confidence * 100)}%
+                </div>
+              </div>
+            );
+          }
+          // No valid bbox — show floating label at image top area
           return (
-            <div key={idx} className="absolute" style={{ left: `${x}%`, top: `${y}%`, width: `${width}%`, height: `${height}%` }}>
-              {/* Bounding box */}
+            <div key={idx} className="absolute" style={{ left: '50%', top: `${15 + idx * 8}%`, transform: 'translateX(-50%)' }}>
               <div
-                className="w-full h-full rounded-sm"
-                style={{
-                  border: `2px solid ${obj.color}`,
-                  boxShadow: `0 0 4px ${obj.color}40`,
-                }}
-              />
-              {/* Label tag */}
-              <div
-                className="absolute -top-7 left-0 px-1.5 py-0.5 rounded text-[11px] font-medium whitespace-nowrap leading-tight"
+                className="px-2 py-1 rounded text-xs font-medium whitespace-nowrap"
                 style={{
                   backgroundColor: obj.color,
                   color: '#fff',
-                  boxShadow: `0 1px 3px ${obj.color}60`,
+                  boxShadow: `0 2px 6px ${obj.color}80`,
                 }}
               >
                 {obj.label} {Math.round(obj.confidence * 100)}%
@@ -1027,21 +1045,31 @@ export default function UploadDetectPage() {
                   <div className="bg-white/[0.04] backdrop-blur-md border border-white/[0.08] rounded-2xl p-5">
                     <h3 className="text-sm font-semibold text-white/70 mb-3">时间轴</h3>
                     <div className="flex items-center gap-1 overflow-x-auto pb-2">
-                      {videoReport.timeline.map((t) => (
-                        <button
-                          key={t.index}
-                          onClick={() => { setCurrentFrameIdx(t.index); setVideoTab('frames'); }}
-                          className={`shrink-0 w-12 h-12 rounded-lg flex flex-col items-center justify-center text-xs transition-all border ${
-                            t.is_keyframe
-                              ? 'bg-[#7C5CFF]/20 border-[#7C5CFF]/40 text-white hover:bg-[#7C5CFF]/30'
-                              : 'bg-white/[0.04] border-white/[0.06] text-white/40 hover:text-white/60'
-                          }`}
-                          title={`第${t.index + 1}帧 - ${t.scene_type}${t.matched_labels.length > 0 ? ` [${t.matched_labels.join(',')}]` : ''}`}
-                        >
-                          <span className="font-medium">{t.timestamp}s</span>
-                          {t.object_count > 0 && <span className="text-[10px] text-[#69E7FF]">{t.object_count}</span>}
-                        </button>
-                      ))}
+                      {videoReport.timeline.map((t) => {
+                        const frameData = videoFrames[t.index];
+                        const hasAlert = frameData && frameData.alerts.length > 0;
+                        const isKey = t.is_keyframe;
+                        let btnClass = '';
+                        if (hasAlert) {
+                          btnClass = 'bg-[#FF5757]/20 border-[#FF5757]/40 text-white hover:bg-[#FF5757]/30';
+                        } else if (isKey) {
+                          btnClass = 'bg-[#7C5CFF]/20 border-[#7C5CFF]/40 text-white hover:bg-[#7C5CFF]/30';
+                        } else {
+                          btnClass = 'bg-white/[0.04] border-white/[0.06] text-white/40 hover:text-white/60';
+                        }
+                        return (
+                          <button
+                            key={t.index}
+                            onClick={() => { setCurrentFrameIdx(t.index); setVideoTab('frames'); }}
+                            className={`shrink-0 w-12 h-12 rounded-lg flex flex-col items-center justify-center text-xs transition-all border ${btnClass}`}
+                            title={`第${t.index + 1}帧 - ${t.scene_type}${t.matched_labels.length > 0 ? ` [${t.matched_labels.join(',')}]` : ''}${hasAlert ? ' ⚠ 告警' : ''}`}
+                          >
+                            <span className="font-medium">{t.timestamp}s</span>
+                            {hasAlert && <span className="text-[10px] text-[#FF5757]">⚠</span>}
+                            {!hasAlert && t.object_count > 0 && <span className="text-[10px] text-[#69E7FF]">{t.object_count}</span>}
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
 
@@ -1053,19 +1081,23 @@ export default function UploadDetectPage() {
                         {videoReport.keyframes.map((kf) => (
                           <div
                             key={kf.index}
-                            className="flex items-center gap-3 p-3 rounded-lg bg-white/[0.03] hover:bg-white/[0.06] transition-all cursor-pointer"
+                            className={`flex items-center gap-3 p-3 rounded-lg transition-all cursor-pointer ${
+                              kf.alerts.length > 0
+                                ? 'bg-[#FF5757]/10 hover:bg-[#FF5757]/15 border border-[#FF5757]/20'
+                                : 'bg-white/[0.03] hover:bg-white/[0.06]'
+                            }`}
                             onClick={() => { setCurrentFrameIdx(kf.index); setVideoTab('frames'); }}
                           >
                             <span className="text-xs text-white/30 w-10 shrink-0">{kf.timestamp}s</span>
                             <span className="text-xs text-white/50 w-20 shrink-0">{kf.scene_type}</span>
-                            <span className="text-sm text-white flex-1">{kf.keyframe_reason}</span>
+                            <span className={`text-sm flex-1 ${kf.alerts.length > 0 ? 'text-[#FF5757]' : 'text-white'}`}>{kf.keyframe_reason}</span>
                             <div className="flex gap-1 shrink-0">
                               {kf.matched_labels.map((l) => (
                                 <span key={l} className="text-[10px] px-1.5 py-0.5 rounded bg-[#7C5CFF]/20 text-[#7C5CFF]">{l}</span>
                               ))}
                             </div>
                             {kf.alerts.length > 0 && (
-                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#FFB020]/20 text-[#FFB020]">{kf.alerts.length}告警</span>
+                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#FF5757]/20 text-[#FF5757]">⚠ {kf.alerts.length}告警</span>
                             )}
                           </div>
                         ))}
@@ -1079,23 +1111,35 @@ export default function UploadDetectPage() {
                 <>
                   {/* Frame navigation */}
                   <div className="flex items-center gap-2 overflow-x-auto pb-2">
-                    {videoFrames.map((f) => (
-                      <button
-                        key={f.index}
-                        onClick={() => setCurrentFrameIdx(f.index)}
-                        className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
-                          f.is_keyframe
-                            ? f.index === currentFrameIdx
-                              ? 'bg-[#7C5CFF] text-white'
-                              : 'bg-[#7C5CFF]/20 text-[#7C5CFF] hover:bg-[#7C5CFF]/30'
-                            : f.index === currentFrameIdx
-                              ? 'bg-white/20 text-white'
-                              : 'bg-white/[0.06] text-white/40 hover:text-white/60'
-                        }`}
-                      >
-                        {f.timestamp}s {f.is_keyframe && '★'}
-                      </button>
-                    ))}
+                    {videoFrames.map((f) => {
+                      const hasAlert = f.alerts.length > 0;
+                      const isKey = f.is_keyframe;
+                      let btnClass = '';
+                      if (hasAlert) {
+                        btnClass = f.index === currentFrameIdx
+                          ? 'bg-[#FF5757] text-white'
+                          : 'bg-[#FF5757]/20 text-[#FF5757] hover:bg-[#FF5757]/30';
+                      } else if (isKey) {
+                        btnClass = f.index === currentFrameIdx
+                          ? 'bg-[#7C5CFF] text-white'
+                          : 'bg-[#7C5CFF]/20 text-[#7C5CFF] hover:bg-[#7C5CFF]/30';
+                      } else {
+                        btnClass = f.index === currentFrameIdx
+                          ? 'bg-white/20 text-white'
+                          : 'bg-white/[0.06] text-white/40 hover:text-white/60';
+                      }
+                      return (
+                        <button
+                          key={f.index}
+                          onClick={() => setCurrentFrameIdx(f.index)}
+                          className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${btnClass}`}
+                        >
+                          {f.timestamp}s
+                          {hasAlert && ' ⚠'}
+                          {isKey && !hasAlert && ' ★'}
+                        </button>
+                      );
+                    })}
                   </div>
 
                   {(() => {
@@ -1120,8 +1164,12 @@ export default function UploadDetectPage() {
                             </div>
                             <div>
                               <span className="text-white/40">关键帧</span>
-                              <p className={`font-medium mt-0.5 ${frame.is_keyframe ? 'text-[#7C5CFF]' : 'text-white/40'}`}>
+                              <p className={`font-medium mt-0.5 ${
+                                frame.alerts.length > 0 ? 'text-[#FF5757]' :
+                                frame.is_keyframe ? 'text-[#7C5CFF]' : 'text-white/40'
+                              }`}>
                                 {frame.is_keyframe ? '是' : '否'} {frame.keyframe_reason}
+                                {frame.alerts.length > 0 && ' ⚠ 告警'}
                               </p>
                             </div>
                           </div>
@@ -1215,11 +1263,11 @@ export default function UploadDetectPage() {
 
                         {/* Frame alerts */}
                         {frame.alerts.length > 0 && (
-                          <div className="bg-[#FFB020]/10 border border-[#FFB020]/30 rounded-2xl p-5">
-                            <h3 className="text-sm font-semibold text-[#FFB020] mb-2">告警</h3>
+                          <div className="bg-[#FF5757]/10 border border-[#FF5757]/30 rounded-2xl p-5">
+                            <h3 className="text-sm font-semibold text-[#FF5757] mb-2">⚠ 告警</h3>
                             <ul className="space-y-1">
                               {frame.alerts.map((alert, i) => (
-                                <li key={i} className="text-sm text-[#FFB020]/80">• {alert}</li>
+                                <li key={i} className="text-sm text-[#FF5757]/80">• {alert}</li>
                               ))}
                             </ul>
                           </div>

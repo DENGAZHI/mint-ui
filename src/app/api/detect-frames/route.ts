@@ -454,7 +454,70 @@ ${bboxInstruction}${segDescInstruction}
       })),
     };
 
-    // 6. 记录 token 用量
+    // 6. 保存任务和结果到数据库
+    const taskId = crypto.randomUUID();
+    try {
+      await supabase.from('tasks').insert({
+        id: taskId,
+        task_type: 'video',
+        status: 'completed',
+        protocol_type: null,
+        stream_url: null,
+        frame_interval: 2,
+        dag_config: {
+          name: '视频帧检测',
+          type: 'video_frames',
+          label_names: targetLabelNames,
+          output_mode: outputMode,
+        },
+      });
+
+      // 保存每帧结果
+      for (const frame of frameResults) {
+        const { error: insertError } = await supabase.from('results').insert({
+          task_id: taskId,
+          result_type: outputMode,
+          frame_index: frame.index,
+          original_image: frame.base64,
+          detection_result: {
+            scene_type: frame.scene_type,
+            scene_description: frame.scene_description,
+            objects: frame.objects,
+            alerts: frame.alerts,
+            matched_labels: frame.matched_labels,
+            is_keyframe: frame.is_keyframe,
+            keyframe_reason: frame.keyframe_reason,
+            timestamp: frame.timestamp,
+          },
+        });
+        if (insertError) {
+          // 如果 base64 太大导致失败，尝试不带图片保存
+          const { error: retryError } = await supabase.from('results').insert({
+            task_id: taskId,
+            result_type: outputMode,
+            frame_index: frame.index,
+            original_image: '',
+            detection_result: {
+              scene_type: frame.scene_type,
+              scene_description: frame.scene_description,
+              objects: frame.objects,
+              alerts: frame.alerts,
+              matched_labels: frame.matched_labels,
+              is_keyframe: frame.is_keyframe,
+              keyframe_reason: frame.keyframe_reason,
+              timestamp: frame.timestamp,
+            },
+          });
+          if (retryError) {
+            console.error(`[detect-frames] 保存帧 ${frame.index} 结果失败: ${retryError.message}`);
+          }
+        }
+      }
+    } catch (dbErr) {
+      console.error('[detect-frames] 保存任务记录失败:', dbErr);
+    }
+
+    // 7. 记录 token 用量
     const totalTokens = totalInputTokens + totalOutputTokens;
     const inputCost = (totalInputTokens / 1000) * (selectedModel?.input_price_per_1k || 0);
     const outputCost = (totalOutputTokens / 1000) * (selectedModel?.output_price_per_1k || 0);
@@ -471,13 +534,14 @@ ${bboxInstruction}${segDescInstruction}
         output_cost: outputCost,
         total_cost: totalCost,
         task_type: 'video_frames',
-        task_id: crypto.randomUUID(),
+        task_id: taskId,
       });
     } catch { /* ignore */ }
 
     return NextResponse.json({
       success: true,
       data: {
+        task_id: taskId,
         frames: frameResults,
         report,
         token_usage: {

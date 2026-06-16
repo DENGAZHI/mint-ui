@@ -44,6 +44,13 @@ export async function GET(
         scene_description?: string;
         objects?: { label: string; confidence: number; bbox: { x: number; y: number; width: number; height: number }; attributes?: string; color?: string }[];
         alerts?: string[];
+        matched_labels?: string[];
+        is_keyframe?: boolean;
+        keyframe_reason?: string;
+        timestamp?: number;
+        environment?: string;
+        analysis?: string;
+        output_mode?: string;
       } | null;
       original_image: string | null;
       created_at: string;
@@ -53,8 +60,15 @@ export async function GET(
       original_image: r.original_image || "",
       scene_type: r.detection_result?.scene_type,
       scene_description: r.detection_result?.scene_description,
+      environment: r.detection_result?.environment,
+      analysis: r.detection_result?.analysis,
+      output_mode: r.detection_result?.output_mode,
       objects: r.detection_result?.objects || [],
       alerts: r.detection_result?.alerts || [],
+      matched_labels: r.detection_result?.matched_labels || [],
+      is_keyframe: r.detection_result?.is_keyframe || false,
+      keyframe_reason: r.detection_result?.keyframe_reason || '',
+      timestamp: r.detection_result?.timestamp ?? 0,
       created_at: r.created_at,
     }));
 
