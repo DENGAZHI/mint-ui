@@ -12,25 +12,29 @@ interface LabelItem {
   is_enabled: boolean;
 }
 
+type OutputMode = 'detect' | 'segment' | 'detect_segment';
+
 interface DetectResult {
   index: number;
   original_image: string;
   scene_type?: string;
   scene_description?: string;
+  environment_description?: string;
   objects?: {
     label: string;
     confidence: number;
     bbox: { x: number; y: number; width: number; height: number };
     attributes?: string;
+    segmentation_desc?: string;
     color: string;
   }[];
   alerts?: string[];
+  output_mode?: string;
   error?: string;
 }
 
 export async function POST(request: NextRequest) {
   const supabase = getSupabaseClient();
-  // Dynamic import to avoid webpack bundling issues with coze-coding-dev-sdk
   const { LLMClient, Config, HeaderUtils } = await import('coze-coding-dev-sdk');
   const customHeaders = HeaderUtils.extractForwardHeaders(request.headers);
 
@@ -39,6 +43,7 @@ export async function POST(request: NextRequest) {
     const files = formData.getAll('images') as File[];
     const sceneId = formData.get('scene_id') as string | null;
     const labelNamesStr = formData.get('label_names') as string | null;
+    const outputMode = (formData.get('output_mode') as OutputMode) || 'detect';
 
     if (!files || files.length === 0) {
       return NextResponse.json({ success: false, error: '请上传至少一张图片' }, { status: 400 });
@@ -49,7 +54,6 @@ export async function POST(request: NextRequest) {
     let targetLabelNames: string[] = [];
 
     if (sceneId) {
-      // 按场景ID获取关联标签
       const { data: sceneLabels } = await supabase
         .from('scene_labels')
         .select('label_id')
@@ -65,7 +69,6 @@ export async function POST(request: NextRequest) {
         labels = data || [];
       }
     } else if (labelNamesStr) {
-      // 按标签名称获取 - 支持 JSON 数组或逗号分隔
       let names: string[];
       try {
         const parsed = JSON.parse(labelNamesStr);
@@ -80,7 +83,6 @@ export async function POST(request: NextRequest) {
         .eq('is_enabled', true);
       labels = data || [];
     } else {
-      // 获取所有启用的标签
       const { data } = await supabase
         .from('labels')
         .select('*')
@@ -100,40 +102,87 @@ export async function POST(request: NextRequest) {
 
     // 2. 构建标签颜色映射
     const labelColorMap: Record<string, string> = {};
-    const labelDescMap: Record<string, string> = {};
     for (const label of labels) {
       labelColorMap[label.name] = label.color;
-      labelDescMap[label.name] = label.description;
     }
 
-    // 3. 构建标签体系的 prompt
-    const labelSystem = labels
-      .map((l) => `- "${l.name}"（${l.category}类）: ${l.description}`)
+    // 3. 根据 output_mode 构建不同的 prompt
+    const labelList = labels
+      .map((l) => `  - "${l.name}": ${l.description}`)
       .join('\n');
+
+    const modeInstructions: Record<OutputMode, string> = {
+      detect: `## 分析模式：目标检测
+对每个识别到的目标，提供矩形边界框(bbox)定位。`,
+      segment: `## 分析模式：语义分割
+对每个识别到的目标，用文字详细描述其在图片中的区域位置、轮廓形状和覆盖范围（segmentation_desc字段），不需要提供bbox。`,
+      detect_segment: `## 分析模式：检测+分割
+对每个识别到的目标，同时提供矩形边界框(bbox)定位和区域分割描述(segmentation_desc)，详细描述目标的轮廓形状和覆盖范围。`,
+    };
+
+    const bboxInstruction = (outputMode === 'segment')
+      ? ''
+      : `
+### bbox 坐标规则（极其重要）
+- bbox 必须使用**图片的百分比坐标**，值为 0~100
+- x: 目标左上角在图片宽度方向的百分比位置
+- y: 目标左上角在图片高度方向的百分比位置  
+- width: 目标宽度占图片总宽度的百分比
+- height: 目标高度占图片总高度的百分比
+- 示例：图片左上角一个占图片约1/4大小的目标 → {"x": 5, "y": 5, "width": 22, "height": 20}
+- 示例：图片右侧中间位置的目标 → {"x": 65, "y": 35, "width": 30, "height": 25}
+- 务必仔细估算位置，不要随意填写 0,0,0,0`;
+
+    const segDescInstruction = (outputMode !== 'detect')
+      ? `
+### segmentation_desc 规则
+- 用文字描述目标在图片中的精确区域位置、轮廓形状
+- 示例："位于图片右侧中间，呈现不规则椭圆形，覆盖水面和岸边交界区域"`
+      : '';
+
+    const objectsFormat = (outputMode === 'detect')
+      ? `    {
+      "label": "标签名称",
+      "confidence": 0.95,
+      "bbox": { "x": 10, "y": 20, "width": 30, "height": 40 },
+      "attributes": "目标属性描述"
+    }`
+      : (outputMode === 'segment')
+        ? `    {
+      "label": "标签名称",
+      "confidence": 0.95,
+      "segmentation_desc": "目标区域位置和轮廓描述",
+      "attributes": "目标属性描述"
+    }`
+        : `    {
+      "label": "标签名称",
+      "confidence": 0.95,
+      "bbox": { "x": 10, "y": 20, "width": 30, "height": 40 },
+      "segmentation_desc": "目标区域位置和轮廓描述",
+      "attributes": "目标属性描述"
+    }`;
 
     const systemPrompt = `你是 SAIDA 算法调度平台的视觉识别引擎。你需要根据以下标签体系识别图片中的目标。
 
-## 可识别标签体系
-${labelSystem}
+## 可识别标签
+${labelList}
+
+${modeInstructions[outputMode]}
 
 ## 输出要求
 1. 严格按照上述标签体系进行识别，只输出标签体系中存在的标签名称
-2. 每个目标需提供：标签名称(label)、置信度(confidence, 0-1)、边界框(bbox, 百分比坐标)、属性描述(attributes)
-3. bbox 使用归一化百分比坐标：{ x: 左上角X%, y: 左上角Y%, width: 宽度%, height: 高度% }，值为0-100
-4. 如果没有匹配到任何标签，objects 返回空数组
-5. 如有异常或需告警的目标，放入 alerts 数组
+2. 每个目标需提供：标签名称(label)、置信度(confidence, 0~1)、属性描述(attributes)
+3. 如果没有匹配到任何标签，objects 返回空数组
+4. 如有异常或需告警的目标，放入 alerts 数组
+${bboxInstruction}${segDescInstruction}
 
-## 输出格式（严格 JSON）
+## 输出格式（严格 JSON，不要输出其他内容）
 {
   "scene_type": "场景类型（中文）",
   "scene_description": "场景描述（中文，一句话）",
+  "environment_description": "环境描述（中文，描述拍摄环境：室内/室外、天气、光照、视角等）",
   "objects": [
-    {
-      "label": "标签名称（必须来自标签体系）",
-      "confidence": 0.95,
-      "bbox": { "x": 10, "y": 20, "width": 30, "height": 40 },
-      "attributes": "目标属性描述（中文）"
-    }
+${objectsFormat}
   ],
   "alerts": ["告警信息（如有）"]
 }`;
@@ -165,13 +214,19 @@ ${labelSystem}
       try {
         const imageUrl = `data:${mimeType};base64,${base64}`;
 
+        const userPrompt = outputMode === 'segment'
+          ? '请仔细识别这张图片中的所有目标，对每个目标描述其在图片中的区域位置和轮廓形状，严格按照标签体系和输出格式要求输出。'
+          : outputMode === 'detect'
+            ? '请仔细识别这张图片中的所有目标，为每个目标标注精确的边界框位置，严格按照标签体系和输出格式要求输出。'
+            : '请仔细识别这张图片中的所有目标，为每个目标同时标注边界框位置和区域分割描述，严格按照标签体系和输出格式要求输出。';
+
         const messages = [
           { role: 'system' as const, content: systemPrompt },
           {
             role: 'user' as const,
             content: [
               { type: 'image_url' as const, image_url: { url: imageUrl, detail: 'high' as const } },
-              { type: 'text' as const, text: '请识别这张图片中的所有目标，严格按照标签体系输出结果。' },
+              { type: 'text' as const, text: userPrompt },
             ],
           },
         ];
@@ -187,7 +242,14 @@ ${labelSystem}
         let parsed: {
           scene_type?: string;
           scene_description?: string;
-          objects?: { label: string; confidence: number; bbox: { x: number; y: number; width: number; height: number }; attributes?: string }[];
+          environment_description?: string;
+          objects?: {
+            label?: string;
+            confidence?: number;
+            bbox?: { x: number; y: number; width: number; height: number } | number[];
+            segmentation_desc?: string;
+            attributes?: string;
+          }[];
           alerts?: string[];
         } | null = null;
 
@@ -201,10 +263,10 @@ ${labelSystem}
         }
 
         if (parsed) {
-          // Convert bbox from pixel coordinates to percentage (0-100)
+          // Normalize bbox coordinates
           const imgBuffer = Buffer.from(base64, 'base64');
           let imgW = 0, imgH = 0;
-          // Extract JPEG dimensions
+          // JPEG dimensions
           if (imgBuffer[0] === 0xFF && imgBuffer[1] === 0xD8) {
             let offset = 2;
             while (offset < imgBuffer.length) {
@@ -219,48 +281,58 @@ ${labelSystem}
               offset += 2 + segLen;
             }
           }
-          // Extract PNG dimensions
+          // PNG dimensions
           if (imgBuffer[0] === 0x89 && imgBuffer[1] === 0x50) {
             imgW = (imgBuffer[16] << 24) | (imgBuffer[17] << 16) | (imgBuffer[18] << 8) | imgBuffer[19];
             imgH = (imgBuffer[20] << 24) | (imgBuffer[21] << 16) | (imgBuffer[22] << 8) | imgBuffer[23];
           }
 
-          const objectsWithColors = (parsed.objects || []).map((obj: { label?: string; confidence?: number; bbox?: { x: number; y: number; width: number; height: number } | number[]; color?: string; category?: string; attributes?: string }): { label: string; confidence: number; bbox: { x: number; y: number; width: number; height: number }; color: string; category?: string; attributes?: string } => {
-            let normalizedBbox: { x: number; y: number; width: number; height: number } | undefined = undefined;
+          const objectsWithColors = (parsed.objects || []).map((obj) => {
+            let normalizedBbox: { x: number; y: number; width: number; height: number } = { x: 0, y: 0, width: 0, height: 0 };
+
             if (obj.bbox && imgW > 0 && imgH > 0) {
               const b = obj.bbox;
-              // Handle both {x,y,width,height} and [x1,y1,x2,y2] formats
               if (Array.isArray(b)) {
                 normalizedBbox = {
-                  x: (b[0] / imgW) * 100,
-                  y: (b[1] / imgH) * 100,
-                  width: ((b[2] - b[0]) / imgW) * 100,
-                  height: ((b[3] - b[1]) / imgH) * 100,
+                  x: Math.max(0, Math.min(100, (b[0] / imgW) * 100)),
+                  y: Math.max(0, Math.min(100, (b[1] / imgH) * 100)),
+                  width: Math.max(0, Math.min(100, ((b[2] - b[0]) / imgW) * 100)),
+                  height: Math.max(0, Math.min(100, ((b[3] - b[1]) / imgH) * 100)),
                 };
               } else if (typeof b === 'object' && 'x' in b) {
-                // Check if values are pixel coordinates (value > 100 means pixels)
                 if (b.x > 100 || b.y > 100 || b.width > 100 || b.height > 100) {
                   normalizedBbox = {
-                    x: (b.x / imgW) * 100,
-                    y: (b.y / imgH) * 100,
-                    width: (b.width / imgW) * 100,
-                    height: (b.height / imgH) * 100,
+                    x: Math.max(0, Math.min(100, (b.x / imgW) * 100)),
+                    y: Math.max(0, Math.min(100, (b.y / imgH) * 100)),
+                    width: Math.max(0, Math.min(100, (b.width / imgW) * 100)),
+                    height: Math.max(0, Math.min(100, (b.height / imgH) * 100)),
                   };
                 } else {
-                  // Already in percentage format
-                  normalizedBbox = b;
+                  normalizedBbox = {
+                    x: Math.max(0, Math.min(100, b.x)),
+                    y: Math.max(0, Math.min(100, b.y)),
+                    width: Math.max(0, Math.min(100, b.width)),
+                    height: Math.max(0, Math.min(100, b.height)),
+                  };
                 }
               }
-            } else if (obj.bbox && typeof obj.bbox === 'object' && 'x' in obj.bbox) {
-              normalizedBbox = obj.bbox;
+            } else if (obj.bbox && typeof obj.bbox === 'object' && 'x' in obj.bbox && !Array.isArray(obj.bbox)) {
+              const b = obj.bbox as { x: number; y: number; width: number; height: number };
+              normalizedBbox = {
+                x: Math.max(0, Math.min(100, b.x)),
+                y: Math.max(0, Math.min(100, b.y)),
+                width: Math.max(0, Math.min(100, b.width)),
+                height: Math.max(0, Math.min(100, b.height)),
+              };
             }
+
             return {
               label: obj.label || '未知',
               confidence: obj.confidence || 0,
-              bbox: normalizedBbox || { x: 0, y: 0, width: 0, height: 0 },
-              color: labelColorMap[obj.label || ''] || '#7C5CFF',
-              ...(obj.category ? { category: obj.category } : {}),
+              bbox: normalizedBbox,
+              ...(obj.segmentation_desc ? { segmentation_desc: obj.segmentation_desc } : {}),
               ...(obj.attributes ? { attributes: obj.attributes } : {}),
+              color: labelColorMap[obj.label || ''] || '#7C5CFF',
             };
           });
 
@@ -269,6 +341,8 @@ ${labelSystem}
             original_image: `data:${mimeType};base64,${base64}`,
             scene_type: parsed.scene_type || '未知场景',
             scene_description: parsed.scene_description || '',
+            environment_description: parsed.environment_description || '',
+            output_mode: outputMode,
             objects: objectsWithColors,
             alerts: parsed.alerts || [],
           });
@@ -305,6 +379,7 @@ ${labelSystem}
         type: 'label_driven',
         label_names: targetLabelNames,
         scene_id: sceneId,
+        output_mode: outputMode,
       },
     });
 
@@ -313,12 +388,13 @@ ${labelSystem}
     for (const result of completedResults) {
       const { error: insertError } = await supabase.from('results').insert({
         task_id: taskId,
-        result_type: 'image',
+        result_type: outputMode,
         frame_index: result.index,
         original_image: result.original_image,
         detection_result: {
           scene_type: result.scene_type,
           scene_description: result.scene_description,
+          environment_description: result.environment_description,
           objects: result.objects,
           alerts: result.alerts,
         },
@@ -328,12 +404,13 @@ ${labelSystem}
         // 如果 original_image 太大导致失败，尝试不带图片保存
         const { error: retryError } = await supabase.from('results').insert({
           task_id: taskId,
-          result_type: 'image',
+          result_type: outputMode,
           frame_index: result.index,
           original_image: null,
           detection_result: {
             scene_type: result.scene_type,
             scene_description: result.scene_description,
+            environment_description: result.environment_description,
             objects: result.objects,
             alerts: result.alerts,
           },
@@ -349,6 +426,7 @@ ${labelSystem}
       data: {
         task_id: taskId,
         labels_used: targetLabelNames,
+        output_mode: outputMode,
         results,
       },
     });

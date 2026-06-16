@@ -54,12 +54,13 @@ export const uploadApi = {
 
 // 多模态智能检测
 export const detectApi = {
-  detect: async (files: File[], options?: { scene_id?: string; label_names?: string[]; threshold?: number }) => {
+  detect: async (files: File[], options?: { scene_id?: string; label_names?: string[]; threshold?: number; output_mode?: string }) => {
     const formData = new FormData();
     files.forEach((f) => formData.append("images", f));
     if (options?.scene_id) formData.append("scene_id", options.scene_id);
     if (options?.label_names?.length) formData.append("label_names", JSON.stringify(options.label_names));
     if (options?.threshold !== undefined) formData.append("threshold", options.threshold.toString());
+    if (options?.output_mode) formData.append("output_mode", options.output_mode);
 
     const res = await fetch(`${BASE_URL}/api/detect`, {
       method: "POST",

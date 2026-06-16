@@ -1,30 +1,38 @@
-"use client";
+'use client';
 
-import React, { useEffect, useState, useRef, useCallback } from "react";
-import Link from "next/link";
-import { Search, Plus, Eye, Trash2, FileImage, Video, Clock, CheckCircle2, AlertTriangle, Loader2, X, ScanSearch, ImageIcon, ChevronLeft, ChevronRight } from "lucide-react";
+import { useState, useEffect, useCallback } from 'react';
+import Link from 'next/link';
+import {
+  Search, Eye, Trash2, Loader2, CheckCircle2, AlertTriangle,
+  Clock, FileImage, Video, X, ChevronLeft, ChevronRight,
+  ScanSearch, Maximize2, ZoomIn, ImageIcon, AlertCircle,
+} from 'lucide-react';
 
-type TaskStatus = "pending" | "processing" | "running" | "completed" | "failed" | "stopped";
-type TaskType = "image" | "video";
+type TaskType = 'image' | 'video';
+type TaskStatus = 'pending' | 'processing' | 'running' | 'completed' | 'failed' | 'stopped';
 
 interface DetectionObject {
   label: string;
-  category?: string;
   confidence: number;
-  bbox?: { x: number; y: number; width: number; height: number };
-  attributes?: string;
+  bbox: { x: number; y: number; width: number; height: number };
   color?: string;
+  category?: string;
+  attributes?: string;
+  observation?: string;
+  inference?: string;
+  mask_contour?: Array<{ x: number; y: number }>;
 }
 
 interface TaskResult {
-  id: string;
-  index: number;
-  original_image: string;
+  id?: string;
+  original_image?: string;
   scene_type?: string;
   scene_description?: string;
+  environment?: string;
+  analysis?: string;
   objects: DetectionObject[];
   alerts: string[];
-  created_at: string;
+  output_mode?: string;
 }
 
 interface DetectTask {
@@ -34,7 +42,7 @@ interface DetectTask {
   protocol_type: string | null;
   stream_url: string | null;
   frame_interval: number;
-  dag_config: { name?: string; type?: string; label_names?: string[]; scene_id?: string } | null;
+  dag_config: { name?: string; type?: string; label_names?: string[]; scene_id?: string; output_mode?: string } | null;
   created_at: string;
   updated_at: string | null;
   stopped_at: string | null;
@@ -50,6 +58,12 @@ const STATUS_CONFIG: Record<TaskStatus, { label: string; color: string; icon: Re
   stopped: { label: "已停止", color: "text-[var(--muted-foreground)]", icon: Clock, pulse: false },
 };
 
+const OUTPUT_MODE_MAP: Record<string, string> = {
+  detection: '检测',
+  segmentation: '分割',
+  'detection+segmentation': '检测+分割',
+};
+
 export default function DetectTasksPage() {
   const [mounted, setMounted] = useState(false);
   const [tasks, setTasks] = useState<DetectTask[]>([]);
@@ -63,6 +77,9 @@ export default function DetectTasksPage() {
   const [taskResults, setTaskResults] = useState<TaskResult[]>([]);
   const [detailLoading, setDetailLoading] = useState(false);
   const [currentResultIdx, setCurrentResultIdx] = useState(0);
+
+  // Zoom modal
+  const [zoomImage, setZoomImage] = useState<string | null>(null);
 
   useEffect(() => { setMounted(true); }, []);
 
@@ -112,26 +129,42 @@ export default function DetectTasksPage() {
   const renderAnnotationOverlay = (result: TaskResult) => {
     if (!result.objects?.length) return null;
     return (
-      <div className="absolute inset-0 pointer-events-none">
+      <div className="absolute inset-0">
         {result.objects.map((obj: DetectionObject, i: number) => {
           if (!obj.bbox) return null;
           const { x, y, width: w, height: h } = obj.bbox;
           const color = obj.color || "#7C5CFF";
+          const isSegmentation = obj.mask_contour && obj.mask_contour.length > 0;
           return (
             <div key={i} className="absolute" style={{ left: `${x}%`, top: `${y}%`, width: `${w}%`, height: `${h}%` }}>
+              {/* Detection box */}
+              {result.output_mode !== 'segmentation' && (
+                <div
+                  className="absolute inset-0 rounded-sm"
+                  style={{
+                    border: `2px solid ${color}`,
+                    boxShadow: `0 0 6px ${color}40`,
+                    backgroundColor: isSegmentation ? 'transparent' : `${color}15`,
+                  }}
+                />
+              )}
+              {/* Segmentation mask */}
+              {isSegmentation && (
+                <svg className="absolute inset-0 w-full h-full" viewBox="0 0 100 100" preserveAspectRatio="none">
+                  <polygon
+                    points={obj.mask_contour!.map(p => `${p.x},${p.y}`).join(' ')}
+                    fill={`${color}30`}
+                    stroke={color}
+                    strokeWidth="0.5"
+                  />
+                </svg>
+              )}
+              {/* Label */}
               <div
-                className="absolute inset-0 rounded-sm"
-                style={{
-                  border: `2px solid ${color}`,
-                  boxShadow: `0 0 8px ${color}40`,
-                  backgroundColor: `${color}15`,
-                }}
-              />
-              <div
-                className="absolute -top-6 left-0 px-1.5 py-0.5 rounded text-white text-xs font-bold whitespace-nowrap"
-                style={{ backgroundColor: color, fontSize: '11px', lineHeight: '16px' }}
+                className="absolute -top-5 left-0 px-1 py-0.5 rounded text-white font-bold whitespace-nowrap z-10"
+                style={{ backgroundColor: color, fontSize: '10px', lineHeight: '14px' }}
               >
-                {obj.label} {(obj.confidence * 100).toFixed(0)}%
+                {obj.label} {Math.round(obj.confidence * 100)}%
               </div>
             </div>
           );
@@ -208,7 +241,7 @@ export default function DetectTasksPage() {
           href="/upload-detect"
           className="ml-auto px-4 py-2 rounded-lg text-sm font-medium bg-gradient-to-r from-[var(--primary)] to-[var(--accent)] text-[var(--on-primary)] flex items-center gap-1.5 hover:opacity-90"
         >
-          <Plus className="w-4 h-4" /> 新建检测任务
+          <ImageIcon className="w-4 h-4" /> 新建检测任务
         </Link>
       </div>
 
@@ -248,6 +281,7 @@ export default function DetectTasksPage() {
                 <th className="py-3 px-4 text-left">任务 ID</th>
                 <th className="py-3 px-4 text-left">任务名称</th>
                 <th className="py-3 px-4 text-left">类型</th>
+                <th className="py-3 px-4 text-left">输出模式</th>
                 <th className="py-3 px-4 text-left">识别标签</th>
                 <th className="py-3 px-4 text-left">结果数</th>
                 <th className="py-3 px-4 text-left">状态</th>
@@ -269,6 +303,11 @@ export default function DetectTasksPage() {
                       }`}>
                         {task.task_type === "image" ? <FileImage className="w-3 h-3" /> : <Video className="w-3 h-3" />}
                         {task.task_type === "image" ? "图片" : "视频"}
+                      </span>
+                    </td>
+                    <td className="py-3 px-4">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs bg-[var(--accent)]/10 text-[var(--accent)]">
+                        {OUTPUT_MODE_MAP[task.dag_config?.output_mode || 'detection'] || '检测'}
                       </span>
                     </td>
                     <td className="py-3 px-4 text-[var(--muted-foreground)] text-xs max-w-[200px] truncate">
@@ -332,6 +371,9 @@ export default function DetectTasksPage() {
                 </h2>
                 <p className="text-xs text-[var(--muted-foreground)] mt-1">
                   任务 ID: {selectedTask.id} · 创建时间: {new Date(selectedTask.created_at).toLocaleString("zh-CN")}
+                  {selectedTask.dag_config?.output_mode && (
+                    <> · 输出模式: {OUTPUT_MODE_MAP[selectedTask.dag_config.output_mode] || selectedTask.dag_config.output_mode}</>
+                  )}
                 </p>
               </div>
               <button
@@ -349,7 +391,7 @@ export default function DetectTasksPage() {
               </div>
             ) : taskResults.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-20 text-[var(--muted-foreground)]">
-                <ImageIcon className="w-8 h-8 mb-2 opacity-50" />
+                <AlertCircle className="w-8 h-8 mb-2 opacity-50" />
                 <p className="text-sm">该任务无检测结果</p>
               </div>
             ) : (
@@ -394,6 +436,30 @@ export default function DetectTasksPage() {
 
                 {currentDetailResult && (
                   <>
+                    {/* Environment & Analysis */}
+                    {(currentDetailResult.environment || currentDetailResult.analysis) && (
+                      <div className="grid grid-cols-2 gap-4">
+                        {currentDetailResult.environment && (
+                          <div className="glass rounded-xl p-4">
+                            <div className="flex items-center gap-2 mb-2">
+                              <ScanSearch className="w-4 h-4 text-[var(--primary)]" />
+                              <h4 className="text-sm font-semibold">环境描述</h4>
+                            </div>
+                            <p className="text-xs text-[var(--muted-foreground)] leading-relaxed">{currentDetailResult.environment}</p>
+                          </div>
+                        )}
+                        {currentDetailResult.analysis && (
+                          <div className="glass rounded-xl p-4">
+                            <div className="flex items-center gap-2 mb-2">
+                              <ScanSearch className="w-4 h-4 text-[var(--accent)]" />
+                              <h4 className="text-sm font-semibold">整体分析</h4>
+                            </div>
+                            <p className="text-xs text-[var(--muted-foreground)] leading-relaxed">{currentDetailResult.analysis}</p>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
                     {/* Original vs Annotated Comparison */}
                     <div className="grid grid-cols-2 gap-4">
                       {/* Original Image */}
@@ -401,10 +467,24 @@ export default function DetectTasksPage() {
                         <div className="px-3 py-2 bg-[var(--muted)]/50 flex items-center gap-2">
                           <ImageIcon className="w-3.5 h-3.5 text-[var(--muted-foreground)]" />
                           <span className="text-xs font-medium">原图</span>
+                          {currentDetailResult.original_image && (
+                            <button
+                              onClick={() => setZoomImage(currentDetailResult.original_image!)}
+                              className="ml-auto p-1 rounded hover:bg-[var(--muted)] text-[var(--muted-foreground)] hover:text-[var(--primary)]"
+                              title="放大查看"
+                            >
+                              <Maximize2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
                         <div className="bg-[var(--muted)]/20">
                           {currentDetailResult.original_image ? (
-                            <img src={currentDetailResult.original_image} alt="原图" className="w-full h-auto" />
+                            <img
+                              src={currentDetailResult.original_image}
+                              alt="原图"
+                              className="w-full h-auto cursor-zoom-in"
+                              onClick={() => setZoomImage(currentDetailResult.original_image!)}
+                            />
                           ) : (
                             <div className="flex items-center justify-center h-48 text-[var(--muted-foreground)] text-sm">
                               无原图数据
@@ -419,19 +499,38 @@ export default function DetectTasksPage() {
                           <ScanSearch className="w-3.5 h-3.5 text-[var(--primary)]" />
                           <span className="text-xs font-medium">检测结果</span>
                           {currentDetailResult.objects.length > 0 && (
-                            <span className="ml-auto text-xs text-[var(--success)] font-medium">
+                            <span className="ml-1 text-xs text-[var(--success)] font-medium">
                               识别 {currentDetailResult.objects.length} 个目标
                             </span>
+                          )}
+                          {currentDetailResult.original_image && currentDetailResult.objects.length > 0 && (
+                            <button
+                              onClick={() => setZoomImage(currentDetailResult.original_image!)}
+                              className="ml-auto p-1 rounded hover:bg-[var(--muted)] text-[var(--muted-foreground)] hover:text-[var(--primary)]"
+                              title="放大查看"
+                            >
+                              <Maximize2 className="w-3.5 h-3.5" />
+                            </button>
                           )}
                         </div>
                         <div className="bg-[var(--muted)]/20">
                           {currentDetailResult.original_image && currentDetailResult.objects.length > 0 ? (
                             <div className="relative">
-                              <img src={currentDetailResult.original_image} alt="检测结果" className="w-full h-auto" />
+                              <img
+                                src={currentDetailResult.original_image}
+                                alt="检测结果"
+                                className="w-full h-auto cursor-zoom-in"
+                                onClick={() => setZoomImage(currentDetailResult.original_image!)}
+                              />
                               {renderAnnotationOverlay(currentDetailResult)}
                             </div>
                           ) : currentDetailResult.original_image ? (
-                            <img src={currentDetailResult.original_image} alt="检测结果" className="w-full h-auto opacity-50" />
+                            <img
+                              src={currentDetailResult.original_image}
+                              alt="检测结果"
+                              className="w-full h-auto opacity-50 cursor-zoom-in"
+                              onClick={() => setZoomImage(currentDetailResult.original_image!)}
+                            />
                           ) : (
                             <div className="flex items-center justify-center h-48 text-[var(--muted-foreground)] text-sm">
                               无检测图
@@ -477,7 +576,8 @@ export default function DetectTasksPage() {
                                 <tr className="text-[var(--muted-foreground)] border-b border-[var(--outline-variant)]">
                                   <th className="pb-2 text-left">标签</th>
                                   <th className="pb-2 text-left">置信度</th>
-                                  <th className="pb-2 text-left">属性</th>
+                                  <th className="pb-2 text-left">观察</th>
+                                  <th className="pb-2 text-left">推测</th>
                                 </tr>
                               </thead>
                               <tbody>
@@ -486,7 +586,7 @@ export default function DetectTasksPage() {
                                     <td className="py-1.5">
                                       <span className="flex items-center gap-1.5">
                                         <span
-                                          className="w-2 h-2 rounded-full"
+                                          className="w-2 h-2 rounded-full shrink-0"
                                           style={{ backgroundColor: obj.color || "#7C5CFF" }}
                                         />
                                         {obj.label}
@@ -494,10 +594,11 @@ export default function DetectTasksPage() {
                                     </td>
                                     <td className="py-1.5">
                                       <span className={`font-medium ${(obj.confidence * 100) >= 70 ? "text-[var(--success)]" : "text-[var(--warning)]"}`}>
-                                        {(obj.confidence * 100).toFixed(1)}%
+                                        {Math.round(obj.confidence * 100)}%
                                       </span>
                                     </td>
-                                    <td className="py-1.5 text-[var(--muted-foreground)]">{obj.attributes || "-"}</td>
+                                    <td className="py-1.5 text-[var(--muted-foreground)] max-w-[120px] truncate">{obj.observation || obj.attributes || "-"}</td>
+                                    <td className="py-1.5 text-[var(--muted-foreground)] max-w-[120px] truncate">{obj.inference || "-"}</td>
                                   </tr>
                                 ))}
                               </tbody>
@@ -513,6 +614,27 @@ export default function DetectTasksPage() {
               </div>
             )}
           </div>
+        </div>
+      )}
+
+      {/* Zoom Modal */}
+      {zoomImage && (
+        <div
+          className="fixed inset-0 z-[60] bg-black/90 flex items-center justify-center cursor-zoom-out"
+          onClick={() => setZoomImage(null)}
+        >
+          <img
+            src={zoomImage}
+            alt="放大查看"
+            className="max-w-[95vw] max-h-[95vh] object-contain"
+            onClick={(e) => e.stopPropagation()}
+          />
+          <button
+            onClick={() => setZoomImage(null)}
+            className="absolute top-4 right-4 p-2 rounded-full bg-black/50 text-white hover:bg-black/70"
+          >
+            <X className="w-6 h-6" />
+          </button>
         </div>
       )}
     </div>
