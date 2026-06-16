@@ -146,8 +146,11 @@ export async function POST(request: NextRequest) {
       labelColorMap[label.name] = label.color;
     }
 
-    // 3. 根据 output_mode 构建不同的 prompt
-    const labelList = labels
+    // 3. 构建检测指令和 prompt
+    const labelNames = labels.map((l) => l.name);
+    const detectCommand = `请检测：${labelNames.join('、')}`;
+
+    const labelDetails = labels
       .map((l) => `  - "${l.name}": ${l.description}`)
       .join('\n');
 
@@ -164,14 +167,15 @@ export async function POST(request: NextRequest) {
       ? ''
       : `
 ### bbox 坐标规则（极其重要）
-- bbox 必须使用**图片的百分比坐标**，值为 0~100
-- x: 目标左上角在图片宽度方向的百分比位置
-- y: 目标左上角在图片高度方向的百分比位置  
-- width: 目标宽度占图片总宽度的百分比
-- height: 目标高度占图片总高度的百分比
-- 示例：图片左上角一个占图片约1/4大小的目标 → {"x": 5, "y": 5, "width": 22, "height": 20}
-- 示例：图片右侧中间位置的目标 → {"x": 65, "y": 35, "width": 30, "height": 25}
-- 务必仔细估算位置，不要随意填写 0,0,0,0`;
+- bbox 使用归一化坐标 [x_min, y_min, x_max, y_max]，值范围 0~1
+- x_min: 目标左边界在图片宽度方向的比例位置
+- y_min: 目标上边界在图片高度方向的比例位置
+- x_max: 目标右边界在图片宽度方向的比例位置
+- y_max: 目标下边界在图片高度方向的比例位置
+- 示例：图片左上角一个占图片约1/4大小的目标 → [0.05, 0.05, 0.3, 0.3]
+- 示例：图片右侧中间位置的目标 → [0.6, 0.3, 0.9, 0.6]
+- 为了确保目标边缘不被裁切，请将检测框的宽度和高度各向外扩展约 5%（即 x_min 减小0.05, x_max 增大0.05, y_min 减小0.05, y_max 增大0.05），但坐标不得小于0或大于1
+- 务必仔细估算位置，不要随意填写 [0,0,0,0]`;
 
     const segDescInstruction = (outputMode !== 'detect')
       ? `
@@ -182,30 +186,35 @@ export async function POST(request: NextRequest) {
 
     const objectsFormat = (outputMode === 'detect')
       ? `    {
-      "label": "标签名称",
+      "label": "标签名称（与检测指令中的名称一致）",
       "confidence": 0.95,
-      "bbox": { "x": 10, "y": 20, "width": 30, "height": 40 },
+      "bbox": [0.05, 0.1, 0.35, 0.55],
       "attributes": "目标属性描述"
     }`
       : (outputMode === 'segment')
         ? `    {
-      "label": "标签名称",
+      "label": "标签名称（与检测指令中的名称一致）",
       "confidence": 0.95,
       "segmentation_desc": "目标区域位置和轮廓描述",
       "attributes": "目标属性描述"
     }`
         : `    {
-      "label": "标签名称",
+      "label": "标签名称（与检测指令中的名称一致）",
       "confidence": 0.95,
-      "bbox": { "x": 10, "y": 20, "width": 30, "height": 40 },
+      "bbox": [0.05, 0.1, 0.35, 0.55],
       "segmentation_desc": "目标区域位置和轮廓描述",
       "attributes": "目标属性描述"
     }`;
 
-    const systemPrompt = `你是 SAIDA 算法调度平台的视觉识别引擎。你需要根据以下标签体系识别图片中的目标。
+    const systemPrompt = `你是 SAIDA 算法调度平台的视觉识别引擎。
 
-## 可识别标签
-${labelList}
+## 通用检测规则
+1. 用户会通过标签指定要检测的类别，你必须只针对这些指定类别进行检测
+2. 即使图片中有其他物体，只要用户没提到，坚决忽略
+3. label 字段必须使用用户指定的标签名称，这是最终要显示在标注框上的文字
+
+## 可识别标签及说明
+${labelDetails}
 
 ${modeInstructions[outputMode]}
 
@@ -257,10 +266,10 @@ ${objectsFormat}
         const imageUrl = `data:${mimeType};base64,${base64}`;
 
         const userPrompt = outputMode === 'segment'
-          ? '请仔细识别这张图片中的所有目标，对每个目标描述其在图片中的区域位置和轮廓形状，严格按照标签体系和输出格式要求输出。'
+          ? `${detectCommand}\n\n请仔细识别这张图片中指定的目标，对每个目标描述其在图片中的区域位置和轮廓形状，严格按照标签体系和输出格式要求输出。`
           : outputMode === 'detect'
-            ? '请仔细识别这张图片中的所有目标，为每个目标标注精确的边界框位置，严格按照标签体系和输出格式要求输出。'
-            : '请仔细识别这张图片中的所有目标，为每个目标同时标注边界框位置和区域分割描述，严格按照标签体系和输出格式要求输出。';
+            ? `${detectCommand}\n\n请仔细识别这张图片中指定的目标，为每个目标标注精确的边界框位置，严格按照标签体系和输出格式要求输出。`
+            : `${detectCommand}\n\n请仔细识别这张图片中指定的目标，为每个目标同时标注边界框位置和区域分割描述，严格按照标签体系和输出格式要求输出。`;
 
         const messages = [
           { role: 'system' as const, content: systemPrompt },
@@ -362,41 +371,55 @@ ${objectsFormat}
           }
 
           const objectsWithColors = (parsed.objects || []).map((obj) => {
+            // bbox 归一化 + 自动外扩 5%
             let normalizedBbox: { x: number; y: number; width: number; height: number } = { x: 0, y: 0, width: 0, height: 0 };
 
-            if (obj.bbox && imgW > 0 && imgH > 0) {
+            if (obj.bbox) {
               const b = obj.bbox;
-              if (Array.isArray(b)) {
-                normalizedBbox = {
-                  x: Math.max(0, Math.min(100, (b[0] / imgW) * 100)),
-                  y: Math.max(0, Math.min(100, (b[1] / imgH) * 100)),
-                  width: Math.max(0, Math.min(100, ((b[2] - b[0]) / imgW) * 100)),
-                  height: Math.max(0, Math.min(100, ((b[3] - b[1]) / imgH) * 100)),
-                };
+              let xMin = 0, yMin = 0, xMax = 0, yMax = 0;
+
+              if (Array.isArray(b) && b.length >= 4) {
+                // [x_min, y_min, x_max, y_max] 格式
+                if (b[0] <= 1 && b[1] <= 1 && b[2] <= 1 && b[3] <= 1) {
+                  // 归一化坐标 0~1
+                  xMin = b[0]; yMin = b[1]; xMax = b[2]; yMax = b[3];
+                } else if (imgW > 0 && imgH > 0) {
+                  // 像素坐标，转换为归一化
+                  xMin = b[0] / imgW; yMin = b[1] / imgH;
+                  xMax = b[2] / imgW; yMax = b[3] / imgH;
+                }
               } else if (typeof b === 'object' && 'x' in b) {
-                if (b.x > 100 || b.y > 100 || b.width > 100 || b.height > 100) {
-                  normalizedBbox = {
-                    x: Math.max(0, Math.min(100, (b.x / imgW) * 100)),
-                    y: Math.max(0, Math.min(100, (b.y / imgH) * 100)),
-                    width: Math.max(0, Math.min(100, (b.width / imgW) * 100)),
-                    height: Math.max(0, Math.min(100, (b.height / imgH) * 100)),
-                  };
+                if (b.x > 1 || b.y > 1 || b.width > 1 || b.height > 1) {
+                  // 百分比坐标 0~100 或像素坐标
+                  if (b.x <= 100 && b.y <= 100 && b.width <= 100 && b.height <= 100) {
+                    // 百分比坐标 0~100
+                    xMin = b.x / 100; yMin = b.y / 100;
+                    xMax = (b.x + b.width) / 100; yMax = (b.y + b.height) / 100;
+                  } else if (imgW > 0 && imgH > 0) {
+                    // 像素坐标
+                    xMin = b.x / imgW; yMin = b.y / imgH;
+                    xMax = (b.x + b.width) / imgW; yMax = (b.y + b.height) / imgH;
+                  }
                 } else {
-                  normalizedBbox = {
-                    x: Math.max(0, Math.min(100, b.x)),
-                    y: Math.max(0, Math.min(100, b.y)),
-                    width: Math.max(0, Math.min(100, b.width)),
-                    height: Math.max(0, Math.min(100, b.height)),
-                  };
+                  // 归一化坐标 0~1
+                  xMin = b.x; yMin = b.y;
+                  xMax = b.x + b.width; yMax = b.y + b.height;
                 }
               }
-            } else if (obj.bbox && typeof obj.bbox === 'object' && 'x' in obj.bbox && !Array.isArray(obj.bbox)) {
-              const b = obj.bbox as { x: number; y: number; width: number; height: number };
+
+              // 自动外扩 5%（补偿大模型坐标不准）
+              const expand = 0.05;
+              xMin = Math.max(0, xMin - expand);
+              yMin = Math.max(0, yMin - expand);
+              xMax = Math.min(1, xMax + expand);
+              yMax = Math.min(1, yMax + expand);
+
+              // 转换为百分比坐标 {x, y, width, height}
               normalizedBbox = {
-                x: Math.max(0, Math.min(100, b.x)),
-                y: Math.max(0, Math.min(100, b.y)),
-                width: Math.max(0, Math.min(100, b.width)),
-                height: Math.max(0, Math.min(100, b.height)),
+                x: Math.round(xMin * 1000) / 10,
+                y: Math.round(yMin * 1000) / 10,
+                width: Math.round((xMax - xMin) * 1000) / 10,
+                height: Math.round((yMax - yMin) * 1000) / 10,
               };
             }
 
