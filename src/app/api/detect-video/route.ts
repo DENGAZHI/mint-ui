@@ -121,22 +121,49 @@ export async function POST(request: NextRequest) {
   const supabase = getSupabaseClient();
 
   try {
-    console.log('[detect-video] 收到视频检测请求, content-type:', request.headers.get('content-type'));
-    const formData = await request.formData();
-    console.log('[detect-video] formData 解析成功');
-    const videoFile = formData.get('video') as File | null;
-    const videoFilePath = formData.get('video_file_path') as string | null;
-    const streamUrl = formData.get('stream_url') as string | null;
-    const streamType = formData.get('stream_type') as string | null;
-    console.log('[detect-video] videoFile:', videoFile ? `${videoFile.name} (${videoFile.size} bytes)` : 'null');
-    console.log('[detect-video] videoFilePath:', videoFilePath || 'null');
-    console.log('[detect-video] streamUrl:', streamUrl || 'null');
-    const modelId = formData.get('model_id') as string | null;
-    const labelNamesStr = formData.get('label_names') as string | null;
-    const outputMode = (formData.get('output_mode') as string) || 'detect';
-    const frameInterval = parseInt(formData.get('frame_interval') as string) || 2;
-    const maxFramesParam = parseInt(formData.get('max_frames') as string) || 20;
-    const maxFrames = Math.min(maxFramesParam, 30); // 上限30帧
+    const contentType = request.headers.get('content-type') || '';
+    console.log('[detect-video] 收到视频检测请求, content-type:', contentType);
+
+    // 支持两种请求格式：JSON 和 multipart/form-data
+    let videoFile: File | null = null;
+    let videoFilePath: string | null = null;
+    let streamUrl: string | null = null;
+    let streamType: string | null = null;
+    let modelId: string | null = null;
+    let labelNames: string[] = [];
+    let outputMode = 'detect';
+    let frameInterval = 2;
+    let maxFrames = 20;
+
+    if (contentType.includes('application/json')) {
+      // JSON 格式请求（第二步：用文件路径触发检测）
+      const body = await request.json();
+      videoFilePath = body.video_file_path || null;
+      streamUrl = body.stream_url || null;
+      streamType = body.stream_type || null;
+      modelId = body.model_id || null;
+      labelNames = Array.isArray(body.label_names) ? body.label_names : [];
+      outputMode = body.output_mode || 'detect';
+      frameInterval = parseInt(body.frame_interval) || 2;
+      maxFrames = Math.min(parseInt(body.max_frames) || 20, 30);
+      console.log('[detect-video] JSON请求, videoFilePath:', videoFilePath || 'null', 'streamUrl:', streamUrl || 'null');
+    } else {
+      // multipart/form-data 格式请求（直接上传视频文件）
+      const formData = await request.formData();
+      console.log('[detect-video] formData 解析成功');
+      videoFile = formData.get('video') as File | null;
+      videoFilePath = formData.get('video_file_path') as string | null;
+      streamUrl = formData.get('stream_url') as string | null;
+      streamType = formData.get('stream_type') as string | null;
+      modelId = formData.get('model_id') as string | null;
+      const labelNamesStr = formData.get('label_names') as string | null;
+      labelNames = labelNamesStr ? JSON.parse(labelNamesStr) : [];
+      outputMode = (formData.get('output_mode') as string) || 'detect';
+      frameInterval = parseInt(formData.get('frame_interval') as string) || 2;
+      maxFrames = Math.min(parseInt(formData.get('max_frames') as string) || 20, 30);
+      console.log('[detect-video] videoFile:', videoFile ? `${videoFile.name} (${videoFile.size} bytes)` : 'null');
+      console.log('[detect-video] videoFilePath:', videoFilePath || 'null');
+    }
 
     let frames: ExtractedFrame[] = [];
     let videoPath = '';
@@ -247,7 +274,6 @@ export async function POST(request: NextRequest) {
     const LLMClient = sdk.LLMClient;
     const llm = new LLMClient();
 
-    const labelNames = labelNamesStr ? JSON.parse(labelNamesStr) : [];
     const targetLabels = labelNames.length > 0 ? labelNames : ['人员', '车辆', '物体', '异常行为'];
 
     // 创建任务记录

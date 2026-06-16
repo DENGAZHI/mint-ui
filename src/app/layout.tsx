@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { Inter } from 'next/font/google';
 import './globals.css';
-import AppLayout from '@/components/layout/AppLayout';
+import ClientLayout from '@/components/layout/ClientLayout';
 
 const inter = Inter({
   subsets: ['latin'],
@@ -25,7 +25,7 @@ export default function RootLayout({
   return (
     <html lang="zh-CN" className={inter.variable}>
       <body className="antialiased font-sans">
-        <AppLayout>{children}</AppLayout>
+        <ClientLayout>{children}</ClientLayout>
       </body>
     </html>
   );

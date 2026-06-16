@@ -1,8 +1,8 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Brain,
   LayoutDashboard,
@@ -13,8 +13,11 @@ import {
   Tags,
   Bell,
   Coins,
+  LogOut,
+  User,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { getSupabaseBrowserClient } from "@/lib/supabase-browser";
 
 const NAV_SECTIONS = [
   {
@@ -48,6 +51,60 @@ const NAV_SECTIONS = [
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const [user, setUser] = useState<{ email?: string; id?: string } | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    (async () => {
+      const supabase = await getSupabaseBrowserClient();
+      if (!supabase) {
+        setLoading(false);
+        return;
+      }
+
+      supabase.auth.getSession().then(({ data: { session } }: { data: { session: { user?: { email?: string; id?: string } } | null } }) => {
+        if (session?.user) {
+          setUser({ email: session.user.email, id: session.user.id });
+        }
+        setLoading(false);
+      });
+
+      const { data: { subscription } } = supabase.auth.onAuthStateChange((_event: string, session: { user?: { email?: string; id?: string } } | null) => {
+        if (session?.user) {
+          setUser({ email: session.user.email, id: session.user.id });
+        } else {
+          setUser(null);
+          router.push("/login");
+        }
+      });
+
+      return () => subscription.unsubscribe();
+    })();
+  }, [router]);
+
+  const handleLogout = async () => {
+    const supabase = await getSupabaseBrowserClient();
+    if (supabase) {
+      await supabase.auth.signOut();
+    }
+    setUser(null);
+    router.push("/login");
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-[var(--background)] flex items-center justify-center">
+        <div className="flex flex-col items-center gap-3">
+          <div className="w-8 h-8 border-2 border-[var(--primary)] border-t-transparent rounded-full animate-spin" />
+          <span className="text-sm text-[var(--muted-foreground)]">加载中...</span>
+        </div>
+      </div>
+    );
+  }
+
+  const userEmail = user?.email || "";
+  const userInitial = userEmail ? userEmail[0].toUpperCase() : "U";
 
   return (
     <div className="min-h-screen bg-[var(--background)] text-[var(--foreground)]">
@@ -68,9 +125,18 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           </button>
           <div className="flex items-center gap-2">
             <div className="w-7 h-7 rounded-full bg-gradient-to-br from-[var(--primary)] to-[var(--accent)] flex items-center justify-center text-xs font-bold text-white">
-              管
+              {userInitial}
             </div>
-            <span className="text-sm text-[var(--muted-foreground)]">管理员</span>
+            <span className="text-sm text-[var(--muted-foreground)] max-w-[160px] truncate" title={userEmail}>
+              {userEmail || "用户"}
+            </span>
+            <button
+              onClick={handleLogout}
+              className="p-1.5 rounded-lg hover:bg-[var(--muted)] transition-colors ml-1"
+              title="退出登录"
+            >
+              <LogOut className="w-3.5 h-3.5 text-[var(--muted-foreground)]" />
+            </button>
           </div>
         </div>
       </header>

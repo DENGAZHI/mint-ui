@@ -283,40 +283,58 @@ export default function UploadDetectPage() {
           method: 'POST',
           body: uploadForm,
         });
-        const uploadJson = await uploadRes.json();
-        if (!uploadJson.success) {
-          setResults([{ index: 0, original_image: '', error: `视频上传失败: ${uploadJson.error}` }]);
+        let uploadJson: { success?: boolean; error?: string; data?: { file_path?: string } } = {};
+        try {
+          uploadJson = await uploadRes.json();
+        } catch {
+          setResults([{ index: 0, original_image: '', error: `视频上传失败: 服务器返回非预期响应 (HTTP ${uploadRes.status})，可能是文件过大被代理拦截` }]);
           return;
         }
-        videoFilePath = uploadJson.data.file_path;
-        setDetectingProgress('视频上传完成，正在分析...');
+        if (!uploadRes.ok || !uploadJson.success) {
+          setResults([{ index: 0, original_image: '', error: `视频上传失败: ${uploadJson.error || '服务器错误 (' + uploadRes.status + ')'}` }]);
+          return;
+        }
+        videoFilePath = uploadJson.data?.file_path || '';
+        if (!videoFilePath) {
+          setResults([{ index: 0, original_image: '', error: '视频上传成功但未获取到文件路径' }]);
+          return;
+        }
+        setDetectingProgress('视频上传完成，正在提取关键帧并分析...');
       }
 
-      // 第二步：触发视频检测
-      const formData = new FormData();
+      // 第二步：触发视频检测（用 JSON 格式发送，更可靠）
+      const payload: Record<string, string | number | string[]> = {
+        output_mode: outputMode,
+        frame_interval: frameInterval,
+        max_frames: 20,
+      };
       if (videoFilePath) {
-        formData.append('video_file_path', videoFilePath);
+        payload.video_file_path = videoFilePath;
       } else {
-        formData.append('stream_url', streamUrl);
-        formData.append('stream_type', streamType);
+        payload.stream_url = streamUrl;
+        payload.stream_type = streamType;
       }
-      formData.append('model_id', selectedModelId || '');
-      formData.append('label_names', JSON.stringify(selectedLabels.length > 0 ? selectedLabels : labels.map((l) => l.name)));
-      formData.append('output_mode', outputMode);
-      formData.append('frame_interval', String(frameInterval));
-      formData.append('max_frames', '20');
+      if (selectedModelId) payload.model_id = selectedModelId;
+      payload.label_names = selectedLabels.length > 0 ? selectedLabels : labels.map((l) => l.name);
 
       // 使用 AbortController 设置较长超时（5分钟），视频处理可能耗时
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 300000);
       const response = await fetch('/api/detect-video', {
         method: 'POST',
-        body: formData,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
         signal: controller.signal,
       });
       clearTimeout(timeoutId);
       setDetectingProgress('');
-      const json = await response.json();
+      let json: { success?: boolean; error?: string; data?: Record<string, unknown> } = {};
+      try {
+        json = await response.json();
+      } catch {
+        setResults([{ index: 0, original_image: '', error: `检测失败: 服务器返回非预期响应 (HTTP ${response.status})` }]);
+        return;
+      }
 
       if (!response.ok) {
         setResults([{ index: 0, original_image: '', error: json.error || `请求失败 (${response.status})` }]);
@@ -324,7 +342,12 @@ export default function UploadDetectPage() {
       }
 
       if (json.success && json.data) {
-        const data = json.data;
+        const data = json.data as {
+          frames?: VideoFrameResult[];
+          report?: VideoReport;
+          token_usage?: { input_tokens: number; output_tokens: number; total_tokens: number; input_cost?: number; output_cost?: number; total_cost?: number; };
+          model?: { name: string; };
+        };
         if (data.frames) {
           setVideoFrames(data.frames);
           setCurrentFrameIdx(0);
