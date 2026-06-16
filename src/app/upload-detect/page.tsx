@@ -125,6 +125,7 @@ export default function UploadDetectPage() {
   const [outputMode, setOutputMode] = useState<OutputMode>('detect');
   const [threshold, setThreshold] = useState(0.5);
   const [detecting, setDetecting] = useState(false);
+  const [detectingProgress, setDetectingProgress] = useState('');
   const [results, setResults] = useState<ImageResult[]>([]);
   const [currentResultIdx, setCurrentResultIdx] = useState(0);
   const [zoomedImage, setZoomedImage] = useState<string | null>(null);
@@ -258,6 +259,7 @@ export default function UploadDetectPage() {
       setResults([{ index: 0, original_image: '', error: '检测失败，请重试' }]);
     } finally {
       setDetecting(false);
+      setDetectingProgress('');
     }
   };
 
@@ -270,9 +272,30 @@ export default function UploadDetectPage() {
     setLastTokenUsage(null);
 
     try {
-      const formData = new FormData();
+      let videoFilePath = '';
+
+      // 第一步：如果有视频文件，先上传到服务器
       if (videoFile) {
-        formData.append('video', videoFile);
+        setDetectingProgress('正在上传视频...');
+        const uploadForm = new FormData();
+        uploadForm.append('video', videoFile);
+        const uploadRes = await fetch('/api/upload-video', {
+          method: 'POST',
+          body: uploadForm,
+        });
+        const uploadJson = await uploadRes.json();
+        if (!uploadJson.success) {
+          setResults([{ index: 0, original_image: '', error: `视频上传失败: ${uploadJson.error}` }]);
+          return;
+        }
+        videoFilePath = uploadJson.data.file_path;
+        setDetectingProgress('视频上传完成，正在分析...');
+      }
+
+      // 第二步：触发视频检测
+      const formData = new FormData();
+      if (videoFilePath) {
+        formData.append('video_file_path', videoFilePath);
       } else {
         formData.append('stream_url', streamUrl);
         formData.append('stream_type', streamType);
@@ -283,8 +306,22 @@ export default function UploadDetectPage() {
       formData.append('frame_interval', String(frameInterval));
       formData.append('max_frames', '20');
 
-      const response = await fetch('/api/detect-video', { method: 'POST', body: formData });
+      // 使用 AbortController 设置较长超时（5分钟），视频处理可能耗时
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 300000);
+      const response = await fetch('/api/detect-video', {
+        method: 'POST',
+        body: formData,
+        signal: controller.signal,
+      });
+      clearTimeout(timeoutId);
+      setDetectingProgress('');
       const json = await response.json();
+
+      if (!response.ok) {
+        setResults([{ index: 0, original_image: '', error: json.error || `请求失败 (${response.status})` }]);
+        return;
+      }
 
       if (json.success && json.data) {
         const data = json.data;
@@ -310,10 +347,20 @@ export default function UploadDetectPage() {
       } else {
         setResults([{ index: 0, original_image: '', error: json.error || '视频检测失败' }]);
       }
-    } catch {
-      setResults([{ index: 0, original_image: '', error: '视频检测失败，请重试' }]);
+    } catch (err) {
+      console.error('[upload-detect] 视频检测错误:', err);
+      let msg = '视频检测失败，请重试';
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        msg = '视频检测超时，请缩短视频或增大帧间隔后重试';
+      } else if (err instanceof TypeError && err.message.includes('Failed to fetch')) {
+        msg = '网络请求失败，可能是视频文件过大。请尝试：1) 缩短视频时长 2) 增大帧间隔 3) 使用视频流地址代替文件上传';
+      } else if (err instanceof Error) {
+        msg = `检测失败: ${err.message}`;
+      }
+      setResults([{ index: 0, original_image: '', error: msg }]);
     } finally {
       setDetecting(false);
+      setDetectingProgress('');
     }
   };
 
@@ -1194,7 +1241,7 @@ export default function UploadDetectPage() {
                   <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
                   <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
                 </svg>
-                检测中...
+                检测中{detectingProgress ? ` - ${detectingProgress}` : '...'}
               </span>
             ) : inputMode === 'video' ? '开始视频检测' : '开始检测'}
           </button>

@@ -106,26 +106,31 @@ async function extractFrames(
 
 // 清理临时文件
 async function cleanupFrames(frames: ExtractedFrame[]) {
+  if (frames.length === 0) return;
+  const dir = join(frames[0].filePath, '..');
   for (const frame of frames) {
     try { await unlink(frame.filePath); } catch { /* ignore */ }
   }
-  if (frames.length > 0) {
-    const dir = join(frames[0].filePath, '..');
-    try {
-      const { rmdir } = await import('fs/promises');
-      await rmdir(dir);
-    } catch { /* ignore */ }
-  }
+  try {
+    const { rm } = await import('fs/promises');
+    await rm(dir, { recursive: true, force: true });
+  } catch { /* ignore */ }
 }
 
 export async function POST(request: NextRequest) {
   const supabase = getSupabaseClient();
 
   try {
+    console.log('[detect-video] 收到视频检测请求, content-type:', request.headers.get('content-type'));
     const formData = await request.formData();
+    console.log('[detect-video] formData 解析成功');
     const videoFile = formData.get('video') as File | null;
+    const videoFilePath = formData.get('video_file_path') as string | null;
     const streamUrl = formData.get('stream_url') as string | null;
     const streamType = formData.get('stream_type') as string | null;
+    console.log('[detect-video] videoFile:', videoFile ? `${videoFile.name} (${videoFile.size} bytes)` : 'null');
+    console.log('[detect-video] videoFilePath:', videoFilePath || 'null');
+    console.log('[detect-video] streamUrl:', streamUrl || 'null');
     const modelId = formData.get('model_id') as string | null;
     const labelNamesStr = formData.get('label_names') as string | null;
     const outputMode = (formData.get('output_mode') as string) || 'detect';
@@ -141,11 +146,24 @@ export async function POST(request: NextRequest) {
       const videoBuffer = Buffer.from(await videoFile.arrayBuffer());
       videoPath = join(tmpdir(), `video_${Date.now()}_${videoFile.name}`);
       await writeFile(videoPath, videoBuffer);
+      console.log('[detect-video] 视频文件已保存:', videoPath, '大小:', videoBuffer.length);
 
       try {
+        console.log('[detect-video] 开始提取帧, 间隔:', frameInterval, '最大帧数:', maxFrames);
         frames = await extractFrames(videoPath, frameInterval, maxFrames);
+        console.log('[detect-video] 帧提取完成, 帧数:', frames.length);
       } finally {
         await unlink(videoPath).catch(() => {});
+      }
+    } else if (videoFilePath) {
+      // 使用已上传的视频文件路径
+      console.log('[detect-video] 使用已上传的视频:', videoFilePath);
+      try {
+        console.log('[detect-video] 开始提取帧, 间隔:', frameInterval, '最大帧数:', maxFrames);
+        frames = await extractFrames(videoFilePath, frameInterval, maxFrames);
+        console.log('[detect-video] 帧提取完成, 帧数:', frames.length);
+      } finally {
+        await unlink(videoFilePath).catch(() => {});
       }
     } else if (streamUrl) {
       // 处理流地址
