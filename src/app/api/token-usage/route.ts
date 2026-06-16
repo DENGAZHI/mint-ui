@@ -13,6 +13,7 @@ export async function GET(request: Request) {
     const supabase = await getSupabase();
     const { searchParams } = new URL(request.url);
     const model_id = searchParams.get('model_id');
+    const task_id = searchParams.get('task_id');
     const days = parseInt(searchParams.get('days') || '30');
     const page = parseInt(searchParams.get('page') || '1');
     const pageSize = parseInt(searchParams.get('page_size') || '20');
@@ -29,6 +30,9 @@ export async function GET(request: Request) {
 
     if (model_id) {
       query = query.eq('model_id', model_id);
+    }
+    if (task_id) {
+      query = query.eq('task_id', task_id);
     }
 
     const { data, error, count } = await query;
